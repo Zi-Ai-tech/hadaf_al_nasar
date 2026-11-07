@@ -1,473 +1,605 @@
 {% extends 'base.html' %}
-{% block title %}Dashboard - Hadaf Al Nasar{% endblock %}
+{% block title %}Dashboard — Transport Management{% endblock %}
 
 {% block head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <style>
-    .dashboard-container {
-        background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
-        min-height: 100vh;
-        font-family: 'Segoe UI', system-ui, sans-serif;
-    }
-
-    .dashboard-header {
-        background: white;
-        padding: 2rem 0;
-        box-shadow: 0 2px 20px rgba(0,0,0,0.1);
-        margin-bottom: 2rem;
-    }
-
-    .welcome-section h1 {
-        color: #2c3e50;
-        font-weight: 700;
-        margin-bottom: 0.5rem;
-    }
-
-    .welcome-section p {
-        color: #7f8c8d;
-        font-size: 1.1rem;
-        margin-bottom: 0;
-    }
-
-    .stat-card {
-        background: white;
-        border-radius: 15px;
-        padding: 2rem;
-        text-align: center;
-        box-shadow: 0 5px 25px rgba(0,0,0,0.08);
-        transition: all 0.3s ease;
-        border: 1px solid rgba(255,255,255,0.2);
-        margin-bottom: 1.5rem;
-    }
-
-    .stat-card:hover {
-        transform: translateY(-5px);
-        box-shadow: 0 15px 35px rgba(0,0,0,0.15);
-    }
-
-    .dashboard-card-link {
-        display: block;
-        color: inherit;
-        text-decoration: none;
-    }
-
-    .stat-card.total { border-top: 4px solid #3498db; }
-    .stat-card.pending { border-top: 4px solid #f39c12; }
-    .stat-card.paid { border-top: 4px solid #27ae60; }
-    .stat-card.customers { border-top: 4px solid #9b59b6; }
-    .stat-card.income { border-top: 4px solid #16a085; }
-    .stat-card.expenses { border-top: 4px solid #e67e22; }
-
-    .stat-icon {
-        width: 60px;
-        height: 60px;
-        border-radius: 50%;
-        display: flex;
+    /* KPI delta */
+    .kpi-delta {
+        display: inline-flex;
         align-items: center;
-        justify-content: center;
-        margin: 0 auto 1rem;
-        font-size: 1.5rem;
-    }
-
-    .stat-icon.total { background: rgba(52, 152, 219, 0.1); color: #3498db; }
-    .stat-icon.pending { background: rgba(243, 156, 18, 0.1); color: #f39c12; }
-    .stat-icon.paid { background: rgba(39, 174, 96, 0.1); color: #27ae60; }
-    .stat-icon.customers { background: rgba(155, 89, 182, 0.1); color: #9b59b6; }
-    .stat-icon.income { background: rgba(22, 160, 133, 0.1); color: #16a085; }
-    .stat-icon.expenses { background: rgba(230, 126, 34, 0.1); color: #e67e22; }
-
-    .stat-number {
-        font-size: 2.5rem;
-        font-weight: 800;
-        color: #2c3e50;
-        margin: 0.5rem 0;
-        line-height: 1;
-    }
-
-    .stat-label {
-        color: #7f8c8d;
-        font-size: 0.9rem;
-        text-transform: uppercase;
-        letter-spacing: 1px;
+        gap: 3px;
         font-weight: 600;
+        font-size: 11.5px;
     }
+    .kpi-delta-good { color: var(--success); }
+    .kpi-delta-bad  { color: var(--danger);  }
+    .kpi-delta-flat { color: var(--text-secondary); }
 
-    .outstanding-card {
-        background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
-        color: white;
-        border-radius: 15px;
-        padding: 2rem;
-        margin: 2rem 0;
-        box-shadow: 0 10px 30px rgba(231, 76, 60, 0.3);
+    /* Chart row */
+    .chart-row {
+        display: grid;
+        grid-template-columns: 2fr 1fr;
+        gap: 16px;
+        margin-bottom: 24px;
     }
-
-    .outstanding-card h3 {
-        margin-bottom: 0.5rem;
-        font-weight: 600;
-    }
-
-    .outstanding-amount {
-        font-size: 3rem;
-        font-weight: 800;
-        margin: 0;
-        text-shadow: 0 2px 10px rgba(0,0,0,0.2);
-    }
-
-    .action-panel {
-        background: white;
-        border-radius: 15px;
-        padding: 2rem;
-        box-shadow: 0 5px 25px rgba(0,0,0,0.08);
-        margin-bottom: 2rem;
-        height: 100%;
-    }
-
-    .action-panel h3 {
-        color: #2c3e50;
-        border-bottom: 2px solid #ecf0f1;
-        padding-bottom: 1rem;
-        margin-bottom: 1.5rem;
-        font-weight: 600;
-    }
-
-    .action-item {
+    .chart-card {
+        padding: 20px;
         display: flex;
-        align-items: center;
-        padding: 1rem;
-        border-radius: 10px;
-        margin-bottom: 0.5rem;
-        transition: all 0.3s ease;
-        text-decoration: none;
-        color: #2c3e50;
-        border: 1px solid transparent;
+        flex-direction: column;
+        min-height: 320px;
     }
-
-    .action-item:hover {
-        background: #f8f9fa;
-        transform: translateX(5px);
-        border-color: #3498db;
-        text-decoration: none;
-        color: #2c3e50;
+    .chart-card .panel-head {
+        margin-bottom: 12px;
+        padding-bottom: 12px;
     }
-
-    .action-icon {
-        width: 40px;
-        height: 40px;
-        border-radius: 10px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        margin-right: 1rem;
-        background: #ecf0f1;
-        color: #3498db;
-    }
-
-    .action-text {
+    .chart-wrap {
+        position: relative;
         flex: 1;
-        font-weight: 500;
+        min-height: 240px;
+    }
+    .chart-empty {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 40px 20px;
+        color: var(--text-secondary);
+        font-size: 13px;
+    }
+    .chart-empty .lucide { width: 36px; height: 36px; color: #CBD5E1; margin-bottom: 8px; }
+
+    /* Insight panels (Needs Attention + Top Outstanding) */
+    .insight-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+        margin-bottom: 24px;
+    }
+    .insight-card { padding: 20px; }
+
+    .attention-list { display: flex; flex-direction: column; gap: 8px; }
+    .attention-item {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 14px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: #FAFBFC;
+        text-decoration: none;
+        color: inherit;
+        transition: background 0.15s, border-color 0.15s;
+    }
+    .attention-item:hover {
+        background: white;
+        border-color: var(--blue);
+        color: inherit;
+    }
+    .attention-icon {
+        width: 32px;
+        height: 32px;
+        border-radius: 7px;
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+    }
+    .attention-icon.danger  { background: var(--danger-bg);  color: var(--danger);  }
+    .attention-icon.warning { background: var(--warning-bg); color: var(--warning); }
+    .attention-icon .lucide { width: 15px; height: 15px; }
+    .attention-label { font-size: 13px; font-weight: 500; color: var(--text); flex: 1; }
+    .attention-item .lucide.chev { width: 14px; height: 14px; color: var(--text-secondary); }
+
+    .outstanding-list { display: flex; flex-direction: column; gap: 8px; }
+    .outstanding-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 14px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: #FAFBFC;
+        text-decoration: none;
+        color: inherit;
+        transition: background 0.15s, border-color 0.15s;
+    }
+    .outstanding-row:hover {
+        background: white;
+        border-color: var(--blue);
+        color: inherit;
+    }
+    .outstanding-customer { font-size: 13px; font-weight: 500; }
+    .outstanding-amt {
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--danger);
+        font-variant-numeric: tabular-nums;
     }
 
-    .action-arrow {
-        color: #bdc3c7;
-        transition: all 0.3s ease;
+    .empty-panel {
+        padding: 24px 12px;
+        text-align: center;
+        color: var(--text-secondary);
+        font-size: 13px;
+    }
+    .empty-panel .lucide {
+        width: 32px; height: 32px;
+        color: #CBD5E1;
+        margin: 0 auto 8px;
     }
 
-    .action-item:hover .action-arrow {
-        color: #3498db;
-        transform: translateX(3px);
+    /* Activity with subject line */
+    .activity-subject {
+        color: var(--text-secondary);
+        font-size: 12px;
+        margin-top: 1px;
+    }
+    .activity-table tbody tr[data-href] { cursor: pointer; }
+
+    /* Last updated */
+    .last-updated {
+        text-align: center;
+        font-size: 11.5px;
+        color: var(--text-secondary);
+        margin-top: 16px;
+        padding: 12px;
     }
 
-    .user-badge {
-        background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
-        color: white;
-        padding: 0.5rem 1rem;
-        border-radius: 20px;
-        font-size: 0.9rem;
-        font-weight: 600;
+        /* ── Quick Actions as a card ── */
+    .qa-card {
+        padding: 20px;
+        margin-bottom: 24px;
+    }
+    .qa-card-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 16px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid var(--border);
+    }
+    .qa-card-head .meta {
+        font-size: 12px;
+        color: var(--text-secondary);
+    }
+    .qa-card .quick-action {
+        background: #FAFBFC;
+        box-shadow: none;
+        border: 1px solid var(--border);
+        padding: 20px 12px;
+    }
+    .qa-card .quick-action:hover {
+        background: var(--blue-bg);
+        border-color: var(--blue);
+        box-shadow: none;
+    }
+    .qa-card .quick-action:hover .qa-icon {
+        background: white;
     }
 
-    .date-display {
-        color: #7f8c8d;
-        font-size: 0.9rem;
+    @media (max-width: 1024px) {
+        .chart-row    { grid-template-columns: 1fr; }
+        .insight-grid { grid-template-columns: 1fr; }
     }
-
-    @media (max-width: 768px) {
-        .stat-number {
-            font-size: 2rem;
-        }
-        
-        .outstanding-amount {
-            font-size: 2.5rem;
-        }
-        
-        .welcome-section h1 {
-            font-size: 1.8rem;
-        }
-        
-        .action-panel {
-            margin-bottom: 1rem;
-        }
-    }
-
-    /* Animation for stats */
-    @keyframes fadeInUp {
-        from {
-            opacity: 0;
-            transform: translateY(20px);
-        }
-        to {
-            opacity: 1;
-            transform: translateY(0);
-        }
-    }
-
-    .animate-card {
-        animation: fadeInUp 0.6s ease forwards;
-    }
-
-    .stat-card:nth-child(1) { animation-delay: 0.1s; }
-    .stat-card:nth-child(2) { animation-delay: 0.2s; }
-    .stat-card:nth-child(3) { animation-delay: 0.3s; }
-    .stat-card:nth-child(4) { animation-delay: 0.4s; }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="dashboard-container">
-    <!-- Header Section -->
-    <div class="dashboard-header">
-        <div class="container">
-            <div class="row align-items-center">
-                <div class="col-md-8">
-                    <div class="welcome-section">
-                        <h1>Welcome to Hadaf Al Nasar</h1>
-                        <p>Hello, <strong>{{ current_user.username }}</strong> • 
-                           <span class="user-badge">{{ current_user.user_type }}</span>
-                        </p>
-                    </div>
-                </div>
-                <div class="col-md-4 text-md-end">
-                    <div class="date-display">
-                        <i class="fas fa-calendar me-2"></i>
-                        {{ now.strftime('%A, %B %d, %Y') if now else '' }}
-                    </div>
-                </div>
-            </div>
+    {% if error %}
+    <div class="dash-alert dash-alert-danger">
+        <strong>Error:</strong> {{ error }}
+    </div>
+    {% endif %}
+
+    <!-- Welcome + period selector -->
+    <div class="welcome">
+        <div>
+            <h1>Welcome back, {{ current_user.username|title if current_user.is_authenticated else 'Admin' }}</h1>
+            <p>Here's an overview of your business operations and financial performance.</p>
+        </div>
+        <div class="date-range">
+            <a href="?period=today" class="{{ 'active' if period == 'today' else '' }}">Today</a>
+            <a href="?period=month" class="{{ 'active' if period == 'month' else '' }}">This Month</a>
+            <a href="?period=year"  class="{{ 'active' if period == 'year'  else '' }}">This Year</a>
         </div>
     </div>
 
-    <div class="container">
-        <!-- Display error message if any -->
-        {% if error %}
-        <div class="alert alert-danger alert-dismissible fade show" role="alert" style="border-radius: 10px;">
-            <strong><i class="fas fa-exclamation-triangle me-2"></i>Error:</strong> {{ error }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-        {% endif %}
-
-        <!-- Statistics Cards -->
-        <div class="row">
-            <div class="col-md-3">
-                <a href="{{ url_for('invoices.list_invoices') }}" class="dashboard-card-link">
-                    <div class="stat-card total animate-card">
-                        <div class="stat-icon total">
-                            <i class="fas fa-file-invoice"></i>
-                        </div>
-                        <div class="stat-number">{{ total_invoices }}</div>
-                        <div class="stat-label">Total Invoices</div>
-                    </div>
-                </a>
+    <!-- KPI cards -->
+    <div class="kpi-grid">
+        <a href="{{ url_for('invoices.list_invoices') }}" class="dash-card kpi-card">
+            <div class="kpi-head">
+                <span class="kpi-label">Total Invoices</span>
+                <div class="kpi-icon blue"><i data-lucide="file-text"></i></div>
             </div>
-            <div class="col-md-3">
-                <a href="{{ url_for('invoices.list_invoices', status='outstanding') }}" class="dashboard-card-link">
-                    <div class="stat-card pending animate-card">
-                        <div class="stat-icon pending">
-                            <i class="fas fa-clock"></i>
-                        </div>
-                        <div class="stat-number">{{ pending_invoices }}</div>
-                        <div class="stat-label">Pending Invoices</div>
-                    </div>
-                </a>
-            </div>
-            <div class="col-md-3">
-                <a href="{{ url_for('invoices.list_invoices', status='paid') }}" class="dashboard-card-link">
-                    <div class="stat-card paid animate-card">
-                        <div class="stat-icon paid">
-                            <i class="fas fa-check-circle"></i>
-                        </div>
-                        <div class="stat-number">{{ paid_invoices }}</div>
-                        <div class="stat-label">Paid Invoices</div>
-                    </div>
-                </a>
-            </div>
-            <div class="col-md-3">
-                <a href="{{ url_for('customers.customers') }}" class="dashboard-card-link">
-                    <div class="stat-card customers animate-card">
-                        <div class="stat-icon customers">
-                            <i class="fas fa-users"></i>
-                        </div>
-                        <div class="stat-number">{{ active_customers_count }}</div>
-                        <div class="stat-label">Active Customers</div>
-                    </div>
-                </a>
-            </div>
-            <div class="col-md-3">
-                <a href="{{ url_for('dashboard.income_details') }}" class="text-decoration-none">
-                    <div class="stat-card income animate-card">
-                        <div class="stat-icon income"><i class="fas fa-money-bill-trend-up"></i></div>
-                        <div class="stat-number">AED {{ "%.2f"|format(total_income_received|default(0)) }}</div>
-                        <div class="stat-label">Income Received</div>
-                    </div>
-                </a>
-            </div>
-            <div class="col-md-3">
-                <a href="{{ url_for('dashboard.expense_details') }}" class="text-decoration-none">
-                    <div class="stat-card expenses animate-card">
-                        <div class="stat-icon expenses"><i class="fas fa-receipt"></i></div>
-                        <div class="stat-number">AED {{ "%.2f"|format(total_expenses|default(0)) }}</div>
-                        <div class="stat-label">Expenses</div>
-                    </div>
-                </a>
-            </div>
-        </div>
-
-        <!-- Outstanding Balance -->
-        <a href="{{ url_for('invoices.list_invoices', status='outstanding') }}" class="dashboard-card-link">
-            <div class="outstanding-card">
-                <div class="row align-items-center">
-                    <div class="col-md-8">
-                        <h3><i class="fas fa-money-bill-wave me-2"></i>Outstanding Balance</h3>
-                        <p class="mb-0 opacity-90">Total pending amount from customers</p>
-                    </div>
-                    <div class="col-md-4 text-center text-md-end">
-                        <div class="outstanding-amount">AED {{ "%.2f"|format(outstanding_balance) }}</div>
-                    </div>
-                </div>
+            <div class="kpi-value">{{ total_invoices|default(0) }}</div>
+            <div class="kpi-sub">
+                <strong>{{ paid_invoices|default(0) }}</strong> paid ·
+                <strong>{{ pending_invoices|default(0) }}</strong> pending
             </div>
         </a>
 
-        <!-- Quick Actions & HR Panels -->
-        <div class="row">
-            <div class="col-lg-6">
-                <div class="action-panel">
-                    <h3><i class="fas fa-rocket me-2 text-primary"></i>Quick Actions</h3>
-                    <a href="{{ url_for('customers.customers') }}" class="action-item">
-                        <div class="action-icon">
-                            <i class="fas fa-users"></i>
-                        </div>
-                        <div class="action-text">Manage Customers</div>
-                        <div class="action-arrow">
-                            <i class="fas fa-chevron-right"></i>
-                        </div>
-                    </a>
-                    <a href="{{ url_for('invoices.list_invoices') }}" class="action-item">
-                        <div class="action-icon">
-                            <i class="fas fa-file-invoice"></i>
-                        </div>
-                        <div class="action-text">View All Invoices</div>
-                        <div class="action-arrow">
-                            <i class="fas fa-chevron-right"></i>
-                        </div>
-                    </a>
-                    <a href="{{ url_for('invoices.create_invoice') }}" class="action-item">
-                        <div class="action-icon">
-                            <i class="fas fa-plus"></i>
-                        </div>
-                        <div class="action-text">Create New Invoice</div>
-                        <div class="action-arrow">
-                            <i class="fas fa-chevron-right"></i>
-                        </div>
-                    </a>
-                </div>
+        <a href="{{ url_for('customers.customers') }}" class="dash-card kpi-card">
+            <div class="kpi-head">
+                <span class="kpi-label">Active Customers</span>
+                <div class="kpi-icon navy"><i data-lucide="users"></i></div>
             </div>
+            <div class="kpi-value">{{ active_customers_count|default(0) }}</div>
+            <div class="kpi-sub">Registered customers</div>
+        </a>
 
-            <div class="col-lg-6">
-                <div class="action-panel">
-                    <h3><i class="fas fa-chart-line me-2 text-success"></i>HR & Finance</h3>
-                    <a href="{{ url_for('employee.employees') }}" class="action-item">
-                        <div class="action-icon">
-                            <i class="fas fa-user-tie"></i>
-                        </div>
-                        <div class="action-text">Employee Management</div>
-                        <div class="action-arrow">
-                            <i class="fas fa-chevron-right"></i>
-                        </div>
-                    </a>
-                    <a href="{{ url_for('salary.salaries') }}" class="action-item">
-                        <div class="action-icon">
-                            <i class="fas fa-money-check"></i>
-                        </div>
-                        <div class="action-text">Salary Processing</div>
-                        <div class="action-arrow">
-                            <i class="fas fa-chevron-right"></i>
-                        </div>
-                    </a>
-                    <a href="{{ url_for('expense.expenses') }}" class="action-item">
-                        <div class="action-icon">
-                            <i class="fas fa-receipt"></i>
-                        </div>
-                        <div class="action-text">Expense Tracking</div>
-                        <div class="action-arrow">
-                            <i class="fas fa-chevron-right"></i>
-                        </div>
-                    </a>
-                    <a href="{{ url_for('income.incomes') }}" class="action-item">
-                        <div class="action-icon">
-                            <i class="fas fa-chart-bar"></i>
-                        </div>
-                        <div class="action-text">Income Tracking</div>
-                        <div class="action-arrow">
-                            <i class="fas fa-chevron-right"></i>
-                        </div>
-                    </a>
-                </div>
+                <!-- Received Income — actual cash collected -->
+        <a href="{{ url_for('dashboard.income_details') }}" class="dash-card kpi-card">
+            <div class="kpi-head">
+                <span class="kpi-label">Received Income</span>
+                <div class="kpi-icon green"><i data-lucide="check-circle-2"></i></div>
             </div>
+            <div class="kpi-value">
+                <span class="currency">AED</span>{{ "%.2f"|format(received_income|default(total_income|default(0))) }}
+            </div>
+            <div class="kpi-sub">
+                {% if income_delta.pct is not none %}
+                    {% set is_good = income_delta.direction == income_delta.good %}
+                    {% set is_bad = income_delta.direction not in ['flat', 'neutral'] and not is_good %}
+                    <span class="kpi-delta {{ 'kpi-delta-good' if is_good else ('kpi-delta-bad' if is_bad else 'kpi-delta-flat') }}">
+                        {% if income_delta.direction == 'up' %}↑{% elif income_delta.direction == 'down' %}↓{% else %}→{% endif %}
+                        {{ "%.1f"|format(income_delta.pct|abs) }}%
+                    </span>
+                    <span>{{ delta_period_label }}</span>
+                {% else %}
+                    Collected payments
+                {% endif %}
+            </div>
+        </a>
+
+        <!-- Total Income — everything billed (paid + pending + overdue) -->
+        <a href="{{ url_for('invoices.list_invoices') }}" class="dash-card kpi-card">
+            <div class="kpi-head">
+                <span class="kpi-label">Total Income</span>
+                <div class="kpi-icon blue"><i data-lucide="trending-up"></i></div>
+            </div>
+            <div class="kpi-value">
+                <span class="currency">AED</span>{{ "%.2f"|format(total_income_billed|default(0)) }}
+            </div>
+            <div class="kpi-sub">
+                {% if total_income_billed_delta.pct is not none %}
+                    {% set is_good = total_income_billed_delta.direction == total_income_billed_delta.good %}
+                    {% set is_bad = total_income_billed_delta.direction not in ['flat', 'neutral'] and not is_good %}
+                    <span class="kpi-delta {{ 'kpi-delta-good' if is_good else ('kpi-delta-bad' if is_bad else 'kpi-delta-flat') }}">
+                        {% if total_income_billed_delta.direction == 'up' %}↑{% elif total_income_billed_delta.direction == 'down' %}↓{% else %}→{% endif %}
+                        {{ "%.1f"|format(total_income_billed_delta.pct|abs) }}%
+                    </span>
+                    <span>{{ delta_period_label }}</span>
+                {% elif outstanding_income and outstanding_income > 0 %}
+                    <strong>AED {{ "%.2f"|format(outstanding_income) }}</strong> outstanding
+                {% else %}
+                    All invoices billed
+                {% endif %}
+            </div>
+        </a>
+
+        <a href="{{ url_for('dashboard.expense_details') }}" class="dash-card kpi-card">
+            <div class="kpi-head">
+                <span class="kpi-label">Total Expenses</span>
+                <div class="kpi-icon red"><i data-lucide="receipt"></i></div>
+            </div>
+            <div class="kpi-value">
+                <span class="currency">AED</span>{{ "%.2f"|format(total_expenses|default(0)) }}
+            </div>
+            <div class="kpi-sub">
+                {% if expenses_delta.pct is not none %}
+                    {% set is_good = expenses_delta.direction == expenses_delta.good %}
+                    {% set is_bad = expenses_delta.direction not in ['flat', 'neutral'] and not is_good %}
+                    <span class="kpi-delta {{ 'kpi-delta-good' if is_good else ('kpi-delta-bad' if is_bad else 'kpi-delta-flat') }}">
+                        {% if expenses_delta.direction == 'up' %}↑{% elif expenses_delta.direction == 'down' %}↓{% else %}→{% endif %}
+                        {{ "%.1f"|format(expenses_delta.pct|abs) }}%
+                    </span>
+                    <span>{{ delta_period_label }}</span>
+                {% else %}
+                    Recorded expenses
+                {% endif %}
+            </div>
+        </a>
+
+        <a href="{{ url_for('invoices.list_invoices', status='outstanding') }}" class="dash-card kpi-card">
+            <div class="kpi-head">
+                <span class="kpi-label">Outstanding Balance</span>
+                <div class="kpi-icon amber"><i data-lucide="clock"></i></div>
+            </div>
+            <div class="kpi-value">
+                <span class="currency">AED</span>{{ "%.2f"|format(outstanding_balance|default(0)) }}
+            </div>
+            <div class="kpi-sub">Unpaid invoices</div>
+        </a>
+    </div>
+
+    <!-- Charts -->
+    <div class="chart-row">
+        <div class="dash-card chart-card">
+            <div class="panel-head">
+                <h3>Income vs Expenses — Last 6 Months</h3>
+                <span class="meta">Monthly totals</span>
+            </div>
+            {% if chart_data %}
+                <div class="chart-wrap"><canvas id="trendChart"></canvas></div>
+            {% else %}
+                <div class="chart-empty">
+                    <i data-lucide="bar-chart-3"></i>
+                    No data yet for the last 6 months.
+                </div>
+            {% endif %}
         </div>
 
-        <!-- Quick Stats Footer -->
-        <div class="row mt-4">
-            <div class="col-12">
-                <div class="text-center text-muted">
-                    <small>
-                        <i class="fas fa-sync-alt me-1"></i>
-                        Last updated: {{ now.strftime('%H:%M') if now else 'N/A' }} • 
-                        <i class="fas fa-database me-1 ms-3"></i>
-                        {{ total_invoices }} total transactions • 
-                        <i class="fas fa-shield-alt me-1 ms-3"></i>
-                        System secure
-                    </small>
-                </div>
+        <div class="dash-card chart-card">
+            <div class="panel-head">
+                <h3>Expense Breakdown</h3>
+                <span class="meta">{{ period|title }}</span>
             </div>
+            {% if expense_breakdown %}
+                <div class="chart-wrap"><canvas id="expenseChart"></canvas></div>
+            {% else %}
+                <div class="chart-empty">
+                    <i data-lucide="pie-chart"></i>
+                    No expenses recorded for this period.
+                </div>
+            {% endif %}
         </div>
     </div>
-</div>
 
-<!-- Font Awesome for icons -->
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+        <!-- Quick actions (wrapped in a card) -->
+    <div class="dash-card qa-card">
+        <div class="qa-card-head">
+            <h2 class="section-title" style="margin: 0;">Quick Actions</h2>
+            <span class="meta">Common actions</span>
+        </div>
+        <div class="quick-actions" style="margin-bottom: 0;">
+            <a href="{{ url_for('invoices.create_invoice') }}" class="quick-action">
+                <div class="qa-icon"><i data-lucide="file-plus"></i></div><span>Create Invoice</span>
+            </a>
+            <a href="{{ url_for('customers.customers') }}" class="quick-action">
+                <div class="qa-icon"><i data-lucide="user-plus"></i></div><span>Add Customer</span>
+            </a>
+            <a href="{{ url_for('employee.employees') }}" class="quick-action">
+                <div class="qa-icon"><i data-lucide="user-round-plus"></i></div><span>Add Employee</span>
+            </a>
+            <a href="{{ url_for('income.incomes') }}" class="quick-action">
+                <div class="qa-icon"><i data-lucide="plus-circle"></i></div><span>Record Income</span>
+            </a>
+            <a href="{{ url_for('expense.expenses') }}" class="quick-action">
+                <div class="qa-icon"><i data-lucide="minus-circle"></i></div><span>Record Expense</span>
+            </a>
+            <a href="{{ url_for('financial_report.financial_report') }}" class="quick-action">
+                <div class="qa-icon"><i data-lucide="bar-chart-3"></i></div><span>View Reports</span>
+            </a>
+        </div>
+    </div>
 
+    <!-- Needs Attention + Top Outstanding -->
+    <div class="insight-grid">
+        <div class="dash-card insight-card">
+            <div class="panel-head">
+                <h3>Needs Attention</h3>
+                <span class="meta">
+                    {% if needs_attention %}{{ needs_attention|length }} item{{ 's' if needs_attention|length != 1 else '' }}{% else %}All clear{% endif %}
+                </span>
+            </div>
+            {% if needs_attention %}
+                <div class="attention-list">
+                    {% for item in needs_attention %}
+                        <a href="{{ item.link }}" class="attention-item">
+                            <div class="attention-icon {{ item.kind }}">
+                                <i data-lucide="{{ item.icon }}"></i>
+                            </div>
+                            <div class="attention-label">{{ item.label }}</div>
+                            <i data-lucide="chevron-right" class="chev"></i>
+                        </a>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty-panel">
+                    <i data-lucide="check-circle-2"></i>
+                    All caught up — nothing needs your attention.
+                </div>
+            {% endif %}
+        </div>
+
+        <div class="dash-card insight-card">
+            <div class="panel-head">
+                <h3>Top Outstanding</h3>
+                <a href="{{ url_for('invoices.list_invoices', status='outstanding') }}"
+                   style="font-size:12px;color:var(--blue);font-weight:600;text-decoration:none;">
+                    View all →
+                </a>
+            </div>
+            {% if top_outstanding %}
+                <div class="outstanding-list">
+                    {% for row in top_outstanding %}
+                        <a href="{{ url_for('invoices.list_invoices', status='outstanding') }}" class="outstanding-row">
+                            <span class="outstanding-customer">{{ row.customer }}</span>
+                            <span class="outstanding-amt">AED {{ "%.2f"|format(row.outstanding) }}</span>
+                        </a>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty-panel">
+                    <i data-lucide="check-circle-2"></i>
+                    No outstanding balances.
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Recent Activity -->
+    <div class="dash-card">
+        <div class="panel-head" style="padding:18px 20px;margin:0;">
+            <h3>Recent Business Activity</h3>
+            <a href="{{ url_for('financial_report.financial_report') }}"
+               style="font-size:12.5px;color:var(--blue);font-weight:600;text-decoration:none;">
+                View all →
+            </a>
+        </div>
+
+        {% if recent_activities %}
+        <div style="overflow-x:auto;">
+            <table class="activity-table">
+                <thead>
+                    <tr>
+                        <th>Activity</th>
+                        <th>Reference</th>
+                        <th>Date</th>
+                        <th style="text-align:right;">Amount (AED)</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for a in recent_activities %}
+                    <tr onclick="window.location='{{ a.link }}'">
+                        <td>
+                            <div class="activity-type">
+                                <div class="at-icon">
+                                    <i data-lucide="{{ a.icon|default('activity') }}"></i>
+                                </div>
+                                <div>
+                                    <div class="at-title">{{ a.activity }}</div>
+                                    {% if a.subject %}
+                                    <div class="activity-subject">{{ a.subject }}</div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </td>
+                        <td><span class="ref-mono">{{ a.reference }}</span></td>
+                        <td style="color:var(--text-secondary);">
+                            {{ a.date.strftime('%b %d, %Y') if a.date else '—' }}
+                        </td>
+                        <td style="text-align:right;" class="amt">
+                            {{ "%.2f"|format(a.amount|default(0)) }}
+                        </td>
+                        <td>
+                            {% set s = (a.status|default('pending'))|lower %}
+                            <span class="dash-badge is-{{ s }}">{{ s|title }}</span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <i data-lucide="inbox"></i>
+            <p>No recent activity yet. Create an invoice or record a transaction to get started.</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="last-updated">
+        Last updated: {{ now.strftime('%H:%M:%S') if now else '—' }}
+        · {{ total_invoices }} transactions tracked
+    </div>
+{% endblock %}
+
+{% block scripts %}
+{% if chart_data %}
 <script>
-    document.addEventListener('DOMContentLoaded', function() {
-        // Add smooth animations to cards on scroll
-        const observerOptions = {
-            threshold: 0.1,
-            rootMargin: '0px 0px -50px 0px'
-        };
-
-        const observer = new IntersectionObserver(function(entries) {
-            entries.forEach(entry => {
-                if (entry.isIntersecting) {
-                    entry.target.style.opacity = '1';
-                    entry.target.style.transform = 'translateY(0)';
+    (function () {
+        const trendCanvas = document.getElementById('trendChart');
+        if (trendCanvas && window.Chart) {
+            new Chart(trendCanvas, {
+                type: 'line',
+                data: {
+                    labels: [
+                        {% for row in chart_data %}'{{ row.month }} {{ row.year }}'{{ ',' if not loop.last else '' }}{% endfor %}
+                    ],
+                    datasets: [
+                        {
+                            label: 'Income',
+                            data: [{% for row in chart_data %}{{ row.income }}{{ ',' if not loop.last else '' }}{% endfor %}],
+                            borderColor: '#16A34A',
+                            backgroundColor: 'rgba(22, 163, 74, 0.08)',
+                            tension: 0.35,
+                            fill: true,
+                            pointRadius: 3,
+                            pointHoverRadius: 5,
+                            borderWidth: 2,
+                        },
+                        {
+                            label: 'Expenses',
+                            data: [{% for row in chart_data %}{{ row.expenses }}{{ ',' if not loop.last else '' }}{% endfor %}],
+                            borderColor: '#DC2626',
+                            backgroundColor: 'rgba(220, 38, 38, 0.06)',
+                            tension: 0.35,
+                            fill: true,
+                            pointRadius: 3,
+                            pointHoverRadius: 5,
+                            borderWidth: 2,
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { position: 'bottom', labels: { boxWidth: 10, boxHeight: 10, font: { size: 12 } } },
+                        tooltip: {
+                            callbacks: {
+                                label: c => `${c.dataset.label}: AED ${Number(c.raw).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#EEF1F5' },
+                            ticks: { font: { size: 11 }, color: '#718096' }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { font: { size: 11 }, color: '#718096' }
+                        }
+                    }
                 }
             });
-        }, observerOptions);
+        }
 
-        // Observe all stat cards and action panels
-        document.querySelectorAll('.stat-card, .action-panel').forEach(el => {
-            el.style.opacity = '0';
-            el.style.transform = 'translateY(20px)';
-            el.style.transition = 'all 0.6s ease';
-            observer.observe(el);
-        });
-    });
+        const expCanvas = document.getElementById('expenseChart');
+        const expData = {
+            labels: [{% for k in expense_breakdown %}'{{ k }}'{{ ',' if not loop.last else '' }}{% endfor %}],
+            values: [{% for v in expense_breakdown.values() %}{{ v }}{{ ',' if not loop.last else '' }}{% endfor %}],
+        };
+
+        if (expCanvas && window.Chart && expData.values.length > 0) {
+            new Chart(expCanvas, {
+                type: 'doughnut',
+                data: {
+                    labels: expData.labels,
+                    datasets: [{
+                        data: expData.values,
+                        backgroundColor: [
+                            '#2563EB', '#16A34A', '#D97706', '#DC2626', '#8B5CF6',
+                            '#0891B2', '#EA580C', '#4F46E5', '#059669', '#B45309',
+                        ],
+                        borderWidth: 0,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '62%',
+                    plugins: {
+                        legend: { position: 'bottom', labels: { boxWidth: 10, boxHeight: 10, font: { size: 11 }, padding: 8 } },
+                        tooltip: {
+                            callbacks: {
+                                label: c => {
+                                    const total = c.dataset.data.reduce((a, b) => a + b, 0);
+                                    const pct = total > 0 ? Math.round((c.raw / total) * 100) : 0;
+                                    return `${c.label}: AED ${Number(c.raw).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})} (${pct}%)`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+    })();
 </script>
+{% endif %}
 {% endblock %}

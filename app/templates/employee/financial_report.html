@@ -1,710 +1,756 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Financial Report - Hadaf Al Nasar</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <style>
-        #sidebar {
-            min-height: 100vh;
-            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+{% extends 'base.html' %}
+{% block title %}Financial Reports — Transport Management{% endblock %}
+{% block page_heading %}Financial Reports{% endblock %}
+
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+    /* ── Charts ── */
+    .chart-row {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+        margin-bottom: 24px;
+    }
+    .chart-card {
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        min-height: 360px;
+    }
+    .chart-card .panel-head { margin-bottom: 12px; padding-bottom: 12px; }
+    .chart-wrap { position: relative; flex: 1; min-height: 280px; }
+    .chart-empty {
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        padding: 40px 20px; color: var(--text-secondary); font-size: 13px;
+    }
+    .chart-empty .lucide { width: 36px; height: 36px; color: #CBD5E1; margin-bottom: 8px; }
+
+    /* ── Filter bar ── */
+    .filter-bar { padding: 18px 20px; margin-bottom: 24px; }
+    .filter-bar form {
+        display: grid;
+        grid-template-columns: 220px 180px 1fr;
+        gap: 12px;
+        align-items: end;
+    }
+    .filter-bar label {
+        display: block; font-size: 11.5px; font-weight: 600;
+        color: var(--text-secondary); margin-bottom: 6px;
+        text-transform: uppercase; letter-spacing: 0.4px;
+    }
+    .filter-bar select {
+        width: 100%; padding: 9px 12px;
+        border: 1px solid var(--border); border-radius: 8px;
+        font-size: 13px; background: white; color: var(--text);
+        font-family: inherit; outline: none;
+        transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .filter-bar select:focus {
+        border-color: var(--blue);
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+    }
+    .filter-actions { display: flex; gap: 8px; justify-content: flex-end; }
+
+    .btn-primary-dash, .btn-secondary-dash {
+        padding: 9px 16px; border-radius: 8px;
+        font-size: 13px; font-weight: 600;
+        cursor: pointer;
+        display: inline-flex; align-items: center; gap: 6px;
+        text-decoration: none;
+        transition: background 0.15s, border-color 0.15s;
+        border: 1px solid transparent;
+    }
+    .btn-primary-dash { background: var(--blue); color: white; }
+    .btn-primary-dash:hover { background: var(--blue-hover); color: white; }
+    .btn-secondary-dash {
+        background: white; color: var(--text); border-color: var(--border);
+    }
+    .btn-secondary-dash:hover { background: #F9FAFB; border-color: #D6DEE9; color: var(--text); }
+    .btn-primary-dash .lucide, .btn-secondary-dash .lucide { width: 14px; height: 14px; }
+
+    /* ── Tables ── */
+    .activity-table th.text-end,
+    .activity-table td.text-end { text-align: right; }
+    .activity-table tbody tr:last-child td { border-bottom: 1px solid var(--border); }
+    .activity-table tfoot td,
+    .activity-table tfoot th {
+        background: #F9FAFB; font-weight: 700;
+        border-top: 1px solid var(--border);
+        border-bottom: none; font-size: 12.5px;
+    }
+    .tbl-category { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; }
+    .tbl-category-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+    /* ── Tabs ── */
+    .tab-nav {
+        display: flex; gap: 2px;
+        padding: 4px; background: #F3F5F8;
+        border-radius: 8px; margin-bottom: 16px;
+        width: fit-content;
+    }
+    .tab-btn {
+        padding: 7px 14px; border-radius: 6px;
+        font-size: 12.5px; font-weight: 600;
+        background: transparent; border: none; cursor: pointer;
+        color: var(--text-secondary);
+        display: inline-flex; align-items: center; gap: 6px;
+        transition: background 0.15s, color 0.15s;
+    }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active {
+        background: white; color: var(--text);
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+    }
+    .tab-btn .lucide { width: 14px; height: 14px; }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    /* ── Salary mini KPI grid ── */
+    .salary-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 16px;
+        margin-bottom: 24px;
+    }
+    .salary-kpi { padding: 18px 20px; }
+    .salary-kpi .kpi-head { margin-bottom: 10px; }
+    .salary-kpi .kpi-value { font-size: 22px; }
+
+    /* ── Last updated ── */
+    .last-updated {
+        text-align: center; font-size: 11.5px;
+        color: var(--text-secondary);
+        margin-top: 16px; padding: 12px;
+    }
+
+    /* ── Low-DPR fallback (matches dashboard) ── */
+    @media (max-resolution: 1.4dppx) {
+        .dash-card {
+            border-width: 1.5px;
+            border-color: #C8D2DE;
+            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12),
+                        0 2px 8px rgba(15, 23, 42, 0.06);
         }
-        .nav-link {
-            color: #333;
-        }
-        .nav-link:hover {
-            background-color: #f8f9fa;
-        }
-        .nav-link.active {
-            background-color: #0d6efd;
-            color: white;
-        }
-        .card {
-            box-shadow: 0 0 10px rgba(0, 0, 0, 0.05);
-            margin-bottom: 20px;
-        }
-        .table th {
-            border-top: none;
-        }
-        .alert {
-            margin-top: 20px;
-        }
-        .chart-container {
-            position: relative;
-            height: 250px;
-        }
-        .summary-card {
-            transition: transform 0.3s;
-        }
-        .summary-card:hover {
-            transform: translateY(-5px);
-        }
-    </style>
-</head>
-<body>
-    <div class="container-fluid">
-        <div class="row">
-            <!-- Sidebar -->
-            <nav id="sidebar" class="col-md-3 col-lg-2 d-md-block bg-light sidebar">
-                <div class="position-sticky">
-                    <ul class="nav flex-column">
-                        <li class="nav-item">
-                            <a class="nav-link" href="{{ url_for('dashboard.dashboard') }}">
-                                <i class="fas fa-tachometer-alt"></i>
-                                Dashboard
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="{{ url_for('employee.employees') }}">
-                                <i class="fas fa-users"></i>
-                                Employees
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="{{ url_for('salary.salaries') }}">
-                                <i class="fas fa-money-bill-wave"></i>
-                                Salaries
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="{{ url_for('expense.expenses') }}">
-                                <i class="fas fa-receipt"></i>
-                                Expenses
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="{{ url_for('income.incomes') }}">
-                                <i class="fas fa-money-bill-trend-up"></i>
-                                Incomes
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link active" href="{{ url_for('financial_report.financial_report') }}">
-                                <i class="fas fa-chart-line"></i>
-                                Financial Reports
-                            </a>
-                        </li>
-                    </ul>
-                </div>
-            </nav>
-            
-            <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
-                <!-- Add this right after the main content begins -->
-                {% set current_year_num = now.year if now else report.period.year|default(datetime.now().year) %}
-                {% set current_month_num = now.month if now else report.period.month|default(datetime.now().month) %}
-                {% set expense_types = expense_types if expense_types else get_expense_types() %}
-                {% set income_types = income_types if income_types else get_income_types() %}
-                <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
-                    <h1 class="h2">Financial Overview Report</h1>
-                    <div class="btn-toolbar mb-2 mb-md-0">
-                        <div class="btn-group me-2">
-                            {% set current_month = now.month if now else current_month_num %}
-                            {% set current_year = now.year if now else current_year_num %}
-                            <a href="{{ url_for('financial_report.financial_report') }}?month={{ current_month }}&year={{ current_year }}" 
-                               class="btn btn-outline-primary">
-                                This Month
-                            </a>
-                            <a href="{{ url_for('financial_report.financial_report') }}?year={{ current_year }}" 
-                               class="btn btn-outline-primary">
-                                This Year
-                            </a>
-                        </div>
-                    </div>
-                </div>
-                
-                {% with messages = get_flashed_messages(with_categories=true) %}
-                    {% if messages %}
-                        {% for category, message in messages %}
-                            <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
-                                {{ message }}
-                                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                            </div>
-                        {% endfor %}
-                    {% endif %}
-                {% endwith %}
-                
-                {% if error %}
-                <div class="alert alert-danger">
-                    <strong>Error:</strong> {{ error }}
-                </div>
+    }
+
+    @media (max-width: 1024px) {
+        .chart-row { grid-template-columns: 1fr; }
+        .salary-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+        .filter-bar form { grid-template-columns: 1fr; }
+        .filter-actions { justify-content: flex-start; }
+        .salary-kpi-grid { grid-template-columns: 1fr; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+    {% if error %}
+    <div class="dash-alert dash-alert-danger">
+        <strong>Error:</strong> {{ error }}
+    </div>
+    {% endif %}
+
+    <!-- Welcome + period shortcuts -->
+    <div class="welcome">
+        <div>
+            <h1>Financial Overview Report</h1>
+            <p>
+                Comprehensive view of income, expenses, and profitability
+                {% if report.period.month_name %}
+                    · {{ report.period.month_name }} {{ report.period.year }}
+                {% elif report.period.year %}
+                    · {{ report.period.year }}
                 {% endif %}
-                
-                <!-- Report Period Filter -->
-                <div class="card mb-4">
-                    <div class="card-header">
-                        <h5 class="card-title">Report Period</h5>
-                    </div>
-                    <div class="card-body">
-                        <form method="GET" action="{{ url_for('financial_report.financial_report') }}" class="row g-3">
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <div class="col-md-3">
-                                <label for="month" class="form-label">Month</label>
-                                <select class="form-select" id="month" name="month">
-                                    <option value="">All Months</option>
-                                    {% for i in range(1, 13) %}
-                                    <option value="{{ i }}" 
-                                            {% if request.args.get('month')|int == i %}selected{% endif %}>
-                                        {{ i }} - {{ date(2023, i, 1).strftime('%B') }}
-                                    </option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                            <div class="col-md-3">
-                                <label for="year" class="form-label">Year</label>
-                                <select class="form-select" id="year" name="year">
-                                    {% for i in range(2020, 2031) %}
-                                    <option value="{{ i }}" 
-                                            {% if request.args.get('year')|int == i or (not request.args.get('year') and current_year == i) %}selected{% endif %}>
-                                        {{ i }}
-                                    </option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                            <div class="col-md-3 align-self-end">
-                                <button type="submit" class="btn btn-primary">
-                                    <i class="fas fa-chart-bar"></i> Generate Report
-                                </button>
-                                <a href="{{ url_for('financial_report.financial_report') }}" class="btn btn-secondary">
-                                    <i class="fas fa-redo"></i> Reset
-                                </a>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-                
-                <!-- Summary Cards -->
-                <div class="row mb-4">
-                    <div class="col-md-3">
-                        <div class="card bg-success text-white summary-card">
-                            <div class="card-body text-center">
-                                <h6 class="card-title">Total Income</h6>
-                                <h3>AED {{ "%.2f"|format(report.total_income) }}</h3>
-                                {% if report.period.month_name %}
-                                <small>{{ report.period.month_name }} {{ report.period.year }}</small>
-                                {% endif %}
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="card bg-danger text-white summary-card">
-                            <div class="card-body text-center">
-                                <h6 class="card-title">Total Expenses</h6>
-                                <h3>AED {{ "%.2f"|format(report.total_expenses) }}</h3>
-                                {% if report.period.month_name %}
-                                <small>{{ report.period.month_name }} {{ report.period.year }}</small>
-                                {% endif %}
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="card bg-{{ 'success' if report.profit >= 0 else 'danger' }} text-white summary-card">
-                            <div class="card-body text-center">
-                                <h6 class="card-title">Net Profit/Loss</h6>
-                                <h3>AED {{ "%.2f"|format(report.profit) }}</h3>
-                                {% if report.period.month_name %}
-                                <small>{{ report.period.month_name }} {{ report.period.year }}</small>
-                                {% endif %}
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="card bg-info text-white summary-card">
-                            <div class="card-body text-center">
-                                <h6 class="card-title">Profit Margin</h6>
-                                <h3>
-                                    {% if report.total_income > 0 %}
-                                        {{ "%.1f"|format((report.profit / report.total_income * 100)) }}%
-                                    {% else %}
-                                        0.0%
-                                    {% endif %}
-                                </h3>
-                                {% if report.period.month_name %}
-                                <small>{{ report.period.month_name }} {{ report.period.year }}</small>
-                                {% endif %}
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                
-                <!-- Charts -->
-                <div class="row mb-4">
-                    <div class="col-md-6">
-                        <div class="card">
-                            <div class="card-header">
-                                <h5 class="card-title">Expense Breakdown</h5>
-                            </div>
-                            <div class="card-body">
-                                <div class="chart-container">
-                                    <canvas id="expenseChart"></canvas>
-                                </div>
-                                {% if not report.expense_totals %}
-                                <div class="alert alert-info mt-3">
-                                    No expense data available for the selected period.
-                                </div>
-                                {% endif %}
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <div class="card">
-                            <div class="card-header">
-                                <h5 class="card-title">Income Breakdown</h5>
-                            </div>
-                            <div class="card-body">
-                                <div class="chart-container">
-                                    <canvas id="incomeChart"></canvas>
-                                </div>
-                                {% if not report.income_totals %}
-                                <div class="alert alert-info mt-3">
-                                    No income data available for the selected period.
-                                </div>
-                                {% endif %}
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                
-                <!-- Expense Details Table -->
-                <div class="row">
-                    <div class="col-md-6">
-                        <div class="card mb-4">
-                            <div class="card-header d-flex justify-content-between align-items-center">
-                                <h5 class="card-title mb-0">Expense Details</h5>
-                                <span class="badge bg-primary">{{ report.expense_totals|length }} Categories</span>
-                            </div>
-                            <div class="card-body">
-                                {% if report.expense_totals %}
-                                <div class="table-responsive">
-                                    <table class="table table-striped">
-                                        <thead>
-                                            <tr>
-                                                <th>Expense Type</th>
-                                                <th>Amount (AED)</th>
-                                                <th>Percentage</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {% for expense_type, amount in report.expense_totals.items() %}
-                                            <tr>
-                                                <td>
-                                                    {% if expense_types and expense_type in expense_types %}
-                                                        {{ expense_types[expense_type] }}
-                                                    {% else %}
-                                                        {{ expense_type|replace('_', ' ')|title }}
-                                                    {% endif %}
-                                                </td>
-                                                <td>AED {{ "%.2f"|format(amount) }}</td>
-                                                <td>
-                                                    {% if report.total_expenses > 0 %}
-                                                        {{ "%.1f"|format((amount / report.total_expenses * 100)) }}%
-                                                    {% else %}
-                                                        0.0%
-                                                    {% endif %}
-                                                </td>
-                                            </tr>
-                                            {% endfor %}
-                                        </tbody>
-                                        <tfoot>
-                                            <tr class="table-primary">
-                                                <th>Total Expenses</th>
-                                                <th>AED {{ "%.2f"|format(report.total_expenses) }}</th>
-                                                <th>100%</th>
-                                            </tr>
-                                        </tfoot>
-                                    </table>
-                                </div>
-                                {% else %}
-                                <div class="alert alert-warning">
-                                    No expense data available for the selected period.
-                                </div>
-                                {% endif %}
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <!-- Income Details Table -->
-                    <div class="col-md-6">
-                        <div class="card mb-4">
-                            <div class="card-header d-flex justify-content-between align-items-center">
-                                <h5 class="card-title mb-0">Income Details</h5>
-                                <span class="badge bg-primary">{{ report.income_totals|length }} Categories</span>
-                            </div>
-                            <div class="card-body">
-                                {% if report.income_totals %}
-                                <div class="table-responsive">
-                                    <table class="table table-striped">
-                                        <thead>
-                                            <tr>
-                                                <th>Income Type</th>
-                                                <th>Amount (AED)</th>
-                                                <th>Percentage</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {% for income_type, amount in report.income_totals.items() %}
-                                            <tr>
-                                                <td>
-                                                    {% if income_types and income_type in income_types %}
-                                                        {{ income_types[income_type] }}
-                                                    {% else %}
-                                                        {{ income_type|replace('_', ' ')|title }}
-                                                    {% endif %}
-                                                </td>
-                                                <td>AED {{ "%.2f"|format(amount) }}</td>
-                                                <td>
-                                                    {% if report.total_income > 0 %}
-                                                        {{ "%.1f"|format((amount / report.total_income * 100)) }}%
-                                                    {% else %}
-                                                        0.0%
-                                                    {% endif %}
-                                                </td>
-                                            </tr>
-                                            {% endfor %}
-                                        </tbody>
-                                        <tfoot>
-                                            <tr class="table-primary">
-                                                <th>Total Income</th>
-                                                <th>AED {{ "%.2f"|format(report.total_income) }}</th>
-                                                <th>100%</th>
-                                            </tr>
-                                        </tfoot>
-                                    </table>
-                                </div>
-                                {% else %}
-                                <div class="alert alert-warning">
-                                    No income data available for the selected period.
-                                </div>
-                                {% endif %}
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                
-                <!-- Salary Summary -->
-                <div class="card mb-4">
-                    <div class="card-header">
-                        <h5 class="card-title">Salary Summary</h5>
-                    </div>
-                    <div class="card-body">
-                        <div class="row">
-                            <div class="col-md-3">
-                                <div class="card bg-warning text-dark summary-card">
-                                    <div class="card-body text-center">
-                                        <h6 class="card-title">Total Salaries</h6>
-                                        <h3>AED {{ "%.2f"|format(report.salary_report.totals.net_salary) }}</h3>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="col-md-3">
-                                <div class="card bg-secondary text-white summary-card">
-                                    <div class="card-body text-center">
-                                        <h6 class="card-title">Employees Paid</h6>
-                                        <h3>{{ report.salary_report.totals.count }}</h3>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="col-md-3">
-                                <div class="card bg-info text-white summary-card">
-                                    <div class="card-body text-center">
-                                        <h6 class="card-title">Avg. Salary</h6>
-                                        <h3>
-                                            {% if report.salary_report.totals.count > 0 %}
-                                                AED {{ "%.2f"|format(report.salary_report.totals.net_salary / report.salary_report.totals.count) }}
-                                            {% else %}
-                                                AED 0.00
-                                            {% endif %}
-                                        </h3>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="col-md-3">
-                                <div class="card bg-primary text-white summary-card">
-                                    <div class="card-body text-center">
-                                        <h6 class="card-title">Salary % of Expenses</h6>
-                                        <h3>
-                                            {% if report.total_expenses > 0 %}
-                                                {{ "%.1f"|format((report.salary_report.totals.net_salary / report.total_expenses * 100)) }}%
-                                            {% else %}
-                                                0.0%
-                                            {% endif %}
-                                        </h3>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                
-                <!-- Transaction Details -->
-                <div class="card">
-                    <div class="card-header">
-                        <h5 class="card-title">Recent Financial Transactions</h5>
-                    </div>
-                    <div class="card-body">
-                        <ul class="nav nav-tabs" id="transactionTabs" role="tablist">
-                            <li class="nav-item" role="presentation">
-                                <button class="nav-link active" id="expenses-tab" data-bs-toggle="tab" 
-                                        data-bs-target="#expenses" type="button" role="tab">
-                                    <i class="fas fa-receipt"></i> Expenses
-                                </button>
-                            </li>
-                            <li class="nav-item" role="presentation">
-                                <button class="nav-link" id="incomes-tab" data-bs-toggle="tab" 
-                                        data-bs-target="#incomes" type="button" role="tab">
-                                    <i class="fas fa-money-bill-trend-up"></i> Incomes
-                                </button>
-                            </li>
-                        </ul>
-                        <div class="tab-content" id="transactionTabsContent">
-                            <!-- Expenses Tab -->
-                            <div class="tab-pane fade show active" id="expenses" role="tabpanel">
-                                <div class="table-responsive mt-3">
-                                    {% if report.all_expenses %}
-                                    <table class="table table-striped table-hover">
-                                        <thead>
-                                            <tr>
-                                                <th>Date</th>
-                                                <th>Type</th>
-                                                <th>Amount (AED)</th>
-                                                <th>Description</th>
-                                                <th>Status</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {% for expense in report.all_expenses %}
-                                            <tr>
-                                                <td>{{ expense.expense_date.strftime('%Y-%m-%d') }}</td>
-                                                <td>
-                                                    {% if expense.expense_type and hasattr(expense.expense_type, 'value') %}
-                                                        {{ expense.expense_type.value|replace('_', ' ')|title }}
-                                                    {% else %}
-                                                        {{ expense.expense_type|replace('_', ' ')|title if expense.expense_type else 'N/A' }}
-                                                    {% endif %}
-                                                </td>
-                                                <td>AED {{ "%.2f"|format(expense.total_amount) }}</td>
-                                                <td>{{ expense.description|truncate(30) if expense.description else '-' }}</td>
-                                                <td>
-                                                    <span class="badge bg-{{ get_status_badge(expense.status) }}">
-                                                        {{ expense.status|title if expense.status else 'Unknown' }}
-                                                    </span>
-                                                </td>
-                                            </tr>
-                                            {% endfor %}
-                                        </tbody>
-                                    </table>
-                                    {% else %}
-                                    <div class="alert alert-info mt-3">
-                                        No expense transactions found for the selected period.
-                                    </div>
-                                    {% endif %}
-                                </div>
-                            </div>
-                            
-                            <!-- Incomes Tab -->
-                            <div class="tab-pane fade" id="incomes" role="tabpanel">
-                                <div class="table-responsive mt-3">
-                                    {% if report.all_incomes %}
-                                    <table class="table table-striped table-hover">
-                                        <thead>
-                                            <tr>
-                                                <th>Date</th>
-                                                <th>Type</th>
-                                                <th>Amount (AED)</th>
-                                                <th>Description</th>
-                                                <th>Status</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {% for income in report.all_incomes %}
-                                            <tr>
-                                                <td>{{ income.income_date.strftime('%Y-%m-%d') }}</td>
-                                                <td>
-                                                    {% if income.income_type and hasattr(income.income_type, 'value') %}
-                                                        {{ income.income_type.value|replace('_', ' ')|title }}
-                                                    {% else %}
-                                                        {{ income.income_type|replace('_', ' ')|title if income.income_type else 'N/A' }}
-                                                    {% endif %}
-                                                </td>
-                                                <td>AED {{ "%.2f"|format(income.total_amount) }}</td>
-                                                <td>{{ income.description|truncate(30) if income.description else '-' }}</td>
-                                                <td>
-                                                    <span class="badge bg-{{ get_status_badge(income.status) }}">
-                                                        {{ income.status|title if income.status else 'Unknown' }}
-                                                    </span>
-                                                </td>
-                                            </tr>
-                                            {% endfor %}
-                                        </tbody>
-                                    </table>
-                                    {% else %}
-                                    <div class="alert alert-info mt-3">
-                                        No income transactions found for the selected period.
-                                    </div>
-                                    {% endif %}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </main>
+            </p>
+        </div>
+        <div class="date-range">
+            <a href="{{ url_for('financial_report.financial_report') }}?month={{ now.month }}&year={{ now.year }}"
+               class="{{ 'active' if (report.period.month == now.month and report.period.year == now.year) else '' }}">
+                This Month
+            </a>
+            <a href="{{ url_for('financial_report.financial_report') }}?year={{ now.year }}"
+               class="{{ 'active' if (not report.period.month and report.period.year == now.year) else '' }}">
+                This Year
+            </a>
         </div>
     </div>
-    
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script>
-        document.addEventListener('DOMContentLoaded', function() {
-            // Set current year and month as default if not specified
-            const currentYear = {{ current_year_num }};
-            const currentMonth = {{ current_month_num }};
 
-            // Set form values if they're not already set
-            const yearSelect = document.getElementById('year');
-            const monthSelect = document.getElementById('month');
+    <!-- Filter bar -->
+    <div class="dash-card filter-bar">
+        <form method="GET" action="{{ url_for('financial_report.financial_report') }}">
+            <div>
+                <label for="month">Month</label>
+                <select id="month" name="month">
+                    <option value="">All Months</option>
+                    {% for i in range(1, 13) %}
+                    <option value="{{ i }}" {% if report.period.month == i %}selected{% endif %}>
+                        {{ i }} — {{ date(2023, i, 1).strftime('%B') }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label for="year">Year</label>
+                <select id="year" name="year">
+                    {% for i in range(2020, 2031) %}
+                    <option value="{{ i }}" {% if report.period.year == i %}selected{% endif %}>{{ i }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="filter-actions">
+                <a href="{{ url_for('financial_report.financial_report') }}" class="btn-secondary-dash">
+                    <i data-lucide="rotate-ccw"></i>
+                    Reset
+                </a>
+                <button type="submit" class="btn-primary-dash">
+                    <i data-lucide="bar-chart-3"></i>
+                    Generate Report
+                </button>
+            </div>
+        </form>
+    </div>
 
-            if (yearSelect && !yearSelect.value) {
-                yearSelect.value = currentYear;
+    <!-- Summary KPI cards -->
+    <div class="kpi-grid">
+        <div class="dash-card kpi-card">
+            <div class="kpi-head">
+                <span class="kpi-label">Total Income</span>
+                <div class="kpi-icon green"><i data-lucide="trending-up"></i></div>
+            </div>
+            <div class="kpi-value">
+                <span class="currency">AED</span>{{ "%.2f"|format(report.total_income) }}
+            </div>
+            <div class="kpi-sub">
+                {% if report.period.month_name %}{{ report.period.month_name }} {{ report.period.year }}{% else %}Selected period{% endif %}
+            </div>
+        </div>
+
+                <div class="dash-card kpi-card">
+            <div class="kpi-head">
+                <span class="kpi-label">Pending Amount</span>
+                <div class="kpi-icon amber"><i data-lucide="clock"></i></div>
+            </div>
+            <div class="kpi-value">
+                <span class="currency">AED</span>{{ "%.2f"|format(report.pending_amount|default(0)) }}
+            </div>
+            <div class="kpi-sub">
+                {% if report.pending_amount and report.pending_amount > 0 %}
+                    Invoiced · not yet received
+                {% else %}
+                    All invoices collected
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="dash-card kpi-card">
+            <div class="kpi-head">
+                <span class="kpi-label">Total Expenses</span>
+                <div class="kpi-icon red"><i data-lucide="receipt"></i></div>
+            </div>
+            <div class="kpi-value">
+                <span class="currency">AED</span>{{ "%.2f"|format(report.total_expenses) }}
+            </div>
+            <div class="kpi-sub">
+                {% if report.period.month_name %}{{ report.period.month_name }} {{ report.period.year }}{% else %}Selected period{% endif %}
+            </div>
+        </div>
+
+        <div class="dash-card kpi-card">
+            <div class="kpi-head">
+                <span class="kpi-label">Net {{ 'Profit' if report.profit >= 0 else 'Loss' }}</span>
+                <div class="kpi-icon {{ 'green' if report.profit >= 0 else 'red' }}">
+                    <i data-lucide="{{ 'trending-up' if report.profit >= 0 else 'trending-down' }}"></i>
+                </div>
+            </div>
+            <div class="kpi-value"
+                 style="color: {{ 'var(--success)' if report.profit >= 0 else 'var(--danger)' }};">
+                <span class="currency">AED</span>{{ "%.2f"|format(report.profit) }}
+            </div>
+            <div class="kpi-sub">
+                {% if report.period.month_name %}{{ report.period.month_name }} {{ report.period.year }}{% else %}Selected period{% endif %}
+            </div>
+        </div>
+
+        <div class="dash-card kpi-card">
+            <div class="kpi-head">
+                <span class="kpi-label">Profit Margin</span>
+                <div class="kpi-icon blue"><i data-lucide="percent"></i></div>
+            </div>
+            <div class="kpi-value">
+                {% if report.total_income > 0 %}
+                    {{ "%.1f"|format((report.profit / report.total_income * 100)) }}%
+                {% else %}
+                    0.0%
+                {% endif %}
+            </div>
+            <div class="kpi-sub">
+                {% if report.period.month_name %}{{ report.period.month_name }} {{ report.period.year }}{% else %}Selected period{% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="chart-row">
+        <div class="dash-card chart-card">
+            <div class="panel-head">
+                <h3>Expense Breakdown</h3>
+                <span class="meta">{{ report.expense_totals|length }} categories</span>
+            </div>
+            {% if report.expense_totals %}
+                <div class="chart-wrap"><canvas id="expenseChart"></canvas></div>
+            {% else %}
+                <div class="chart-empty">
+                    <i data-lucide="pie-chart"></i>
+                    No expense data available for the selected period.
+                </div>
+            {% endif %}
+        </div>
+
+        <div class="dash-card chart-card">
+            <div class="panel-head">
+                <h3>Income Breakdown</h3>
+                <span class="meta">{{ report.income_totals|length }} categories</span>
+            </div>
+            {% if report.income_totals %}
+                <div class="chart-wrap"><canvas id="incomeChart"></canvas></div>
+            {% else %}
+                <div class="chart-empty">
+                    <i data-lucide="pie-chart"></i>
+                    No income data available for the selected period.
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Expense & Income breakdown tables -->
+    <div class="chart-row">
+        <div class="dash-card">
+            <div class="panel-head" style="padding: 18px 20px; margin: 0;">
+                <h3>Expense Details</h3>
+                <span class="meta">{{ report.expense_totals|length }} categories</span>
+            </div>
+            {% if report.expense_totals %}
+            <div style="overflow-x: auto;">
+                <table class="activity-table">
+                    <thead>
+                        <tr>
+                            <th>Expense Type</th>
+                            <th class="text-end">Amount (AED)</th>
+                            <th class="text-end">%</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for expense_type, amount in report.expense_totals.items() %}
+                        <tr>
+                            <td>
+                                <span class="tbl-category">
+                                    <span class="tbl-category-dot"
+                                          style="background: hsl({{ (loop.index0 * 40) % 360 }}, 65%, 55%);"></span>
+                                    {% if expense_types and expense_type in expense_types %}
+                                        {{ expense_types[expense_type] }}
+                                    {% else %}
+                                        {{ expense_type|replace('_', ' ')|title }}
+                                    {% endif %}
+                                </span>
+                            </td>
+                            <td class="text-end amt">{{ "%.2f"|format(amount) }}</td>
+                            <td class="text-end" style="color: var(--text-secondary);">
+                                {% if report.total_expenses > 0 %}
+                                    {{ "%.1f"|format((amount / report.total_expenses * 100)) }}%
+                                {% else %}0.0%{% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td>Total Expenses</td>
+                            <td class="text-end amt">AED {{ "%.2f"|format(report.total_expenses) }}</td>
+                            <td class="text-end">100%</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state" style="padding: 32px 20px;">
+                <i data-lucide="inbox"></i>
+                <p>No expense data available for the selected period.</p>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="dash-card">
+            <div class="panel-head" style="padding: 18px 20px; margin: 0;">
+                <h3>Income Details</h3>
+                <span class="meta">{{ report.income_totals|length }} categories</span>
+            </div>
+            {% if report.income_totals %}
+            <div style="overflow-x: auto;">
+                <table class="activity-table">
+                    <thead>
+                        <tr>
+                            <th>Income Type</th>
+                            <th class="text-end">Amount (AED)</th>
+                            <th class="text-end">%</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for income_type, amount in report.income_totals.items() %}
+                        <tr>
+                            <td>
+                                <span class="tbl-category">
+                                    <span class="tbl-category-dot"
+                                          style="background: hsl({{ (loop.index0 * 40 + 180) % 360 }}, 65%, 55%);"></span>
+                                    {% if income_types and income_type in income_types %}
+                                        {{ income_types[income_type] }}
+                                    {% else %}
+                                        {{ income_type|replace('_', ' ')|title }}
+                                    {% endif %}
+                                </span>
+                            </td>
+                            <td class="text-end amt">{{ "%.2f"|format(amount) }}</td>
+                            <td class="text-end" style="color: var(--text-secondary);">
+                                {% if report.total_income > 0 %}
+                                    {{ "%.1f"|format((amount / report.total_income * 100)) }}%
+                                {% else %}0.0%{% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td>Total Income</td>
+                            <td class="text-end amt">AED {{ "%.2f"|format(report.total_income) }}</td>
+                            <td class="text-end">100%</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state" style="padding: 32px 20px;">
+                <i data-lucide="inbox"></i>
+                <p>No income data available for the selected period.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Salary summary -->
+    <h2 class="section-title">Salary Summary</h2>
+    <div class="salary-kpi-grid">
+        <div class="dash-card salary-kpi">
+            <div class="kpi-head">
+                <span class="kpi-label">Total Salaries</span>
+                <div class="kpi-icon amber"><i data-lucide="wallet"></i></div>
+            </div>
+            <div class="kpi-value">
+                <span class="currency">AED</span>{{ "%.2f"|format(report.salary_report.totals.net_salary) }}
+            </div>
+            <div class="kpi-sub">Net paid</div>
+        </div>
+
+        <div class="dash-card salary-kpi">
+            <div class="kpi-head">
+                <span class="kpi-label">Employees Paid</span>
+                <div class="kpi-icon navy"><i data-lucide="users"></i></div>
+            </div>
+            <div class="kpi-value">{{ report.salary_report.totals.count }}</div>
+            <div class="kpi-sub">This period</div>
+        </div>
+
+        <div class="dash-card salary-kpi">
+            <div class="kpi-head">
+                <span class="kpi-label">Avg. Salary</span>
+                <div class="kpi-icon blue"><i data-lucide="calculator"></i></div>
+            </div>
+            <div class="kpi-value">
+                <span class="currency">AED</span>
+                {% if report.salary_report.totals.count > 0 %}
+                    {{ "%.2f"|format(report.salary_report.totals.net_salary / report.salary_report.totals.count) }}
+                {% else %}0.00{% endif %}
+            </div>
+            <div class="kpi-sub">Per employee</div>
+        </div>
+
+        <div class="dash-card salary-kpi">
+            <div class="kpi-head">
+                <span class="kpi-label">Salary % of Expenses</span>
+                <div class="kpi-icon green"><i data-lucide="percent"></i></div>
+            </div>
+            <div class="kpi-value">
+                {% if report.total_expenses > 0 %}
+                    {{ "%.1f"|format((report.salary_report.totals.net_salary / report.total_expenses * 100)) }}%
+                {% else %}0.0%{% endif %}
+            </div>
+            <div class="kpi-sub">Of total expenses</div>
+        </div>
+    </div>
+
+    <!-- Recent Transactions with tabs -->
+    <div class="dash-card">
+        <div class="panel-head" style="padding: 18px 20px; margin: 0;">
+            <h3>Recent Financial Transactions</h3>
+            <span class="meta">Last 50 per type</span>
+        </div>
+
+        <div style="padding: 16px 20px;">
+            <div class="tab-nav">
+                <button class="tab-btn active" data-tab="expenses">
+                    <i data-lucide="receipt"></i> Expenses
+                </button>
+                <button class="tab-btn" data-tab="incomes">
+                    <i data-lucide="trending-up"></i> Incomes
+                </button>
+            </div>
+
+            <div class="tab-pane active" id="tab-expenses">
+                {% if report.all_expenses %}
+                <div style="overflow-x: auto;">
+                    <table class="activity-table">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Type</th>
+                                <th class="text-end">Amount (AED)</th>
+                                <th>Description</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for expense in report.all_expenses %}
+                            {% set et = expense.expense_type.value if (expense.expense_type and expense.expense_type.value is defined) else expense.expense_type %}
+                            {% set st = (expense.status or 'pending')|string|lower %}
+                            <tr>
+                                <td>{{ expense.expense_date.strftime('%b %d, %Y') }}</td>
+                                <td>{{ et|replace('_', ' ')|title if et else 'N/A' }}</td>
+                                <td class="text-end amt">{{ "%.2f"|format(expense.total_amount) }}</td>
+                                <td style="color: var(--text-secondary);">
+                                    {{ expense.description|truncate(40) if expense.description else '—' }}
+                                </td>
+                                <td><span class="dash-badge is-{{ st }}">{{ st|title }}</span></td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="empty-state">
+                    <i data-lucide="inbox"></i>
+                    <p>No expense transactions found for the selected period.</p>
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="tab-pane" id="tab-incomes">
+                {% if report.all_incomes %}
+                <div style="overflow-x: auto;">
+                    <table class="activity-table">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Type</th>
+                                <th class="text-end">Amount (AED)</th>
+                                <th>Description</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for income in report.all_incomes %}
+                            {% set it = income.income_type.value if (income.income_type and income.income_type.value is defined) else income.income_type %}
+                            {% set st = (income.status or 'pending')|string|lower %}
+                            <tr>
+                                <td>{{ income.income_date.strftime('%b %d, %Y') }}</td>
+                                <td>{{ it|replace('_', ' ')|title if it else 'N/A' }}</td>
+                                <td class="text-end amt">{{ "%.2f"|format(income.total_amount) }}</td>
+                                <td style="color: var(--text-secondary);">
+                                    {{ income.description|truncate(40) if income.description else '—' }}
+                                </td>
+                                <td><span class="dash-badge is-{{ st }}">{{ st|title }}</span></td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="empty-state">
+                    <i data-lucide="inbox"></i>
+                    <p>No income transactions found for the selected period.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="last-updated">
+        Last updated: {{ now.strftime('%H:%M:%S') if now else '—' }}
+        · Report generated for
+        {% if report.period.month_name %}{{ report.period.month_name }} {{ report.period.year }}{% else %}{{ report.period.year }}{% endif %}
+    </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // ════════════════════════════════════════════════════════════
+    // FILTER FORM SUBMIT — always runs, independent of chart data
+    // ════════════════════════════════════════════════════════════
+    (function () {
+        var form = document.getElementById('filterForm');
+        var btn = document.getElementById('submitBtn');
+        var btnText = document.getElementById('submitBtnText');
+        if (!form) return;
+
+        form.addEventListener('submit', function (e) {
+            var month = document.getElementById('month') ? document.getElementById('month').value : '';
+            var year = document.getElementById('year') ? document.getElementById('year').value : '';
+
+            console.log('[Financial Report] Submitting with:', {
+                month: month || '(all)',
+                year: year || '(none)'
+            });
+
+            // Visual feedback only — do NOT set btn.disabled = true,
+            // that cancels the submission in some browsers.
+            if (btnText) btnText.textContent = 'Generating…';
+            if (btn) {
+                btn.style.pointerEvents = 'none';
+                btn.style.opacity = '0.7';
             }
-
-            if (monthSelect && !monthSelect.value) {
-                monthSelect.value = "{{ request.args.get('month', '') }}";
-            }
-            
-            // Initialize charts only if data exists
-            initializeCharts();
         });
-        
-        function initializeCharts() {
-            // Expense Chart
-            const expenseCtx = document.getElementById('expenseChart');
-            if (expenseCtx) {
-                // Get data from template variables
-                const expenseLabels = [
-                    {% for expense_type, amount in report.expense_totals.items() %}
-                    {% if expense_types and expense_type in expense_types %}
-                        '{{ expense_types[expense_type] }}',
-                    {% else %}
-                        '{{ expense_type|replace('_', ' ')|title }}',
-                    {% endif %}
-                    {% endfor %}
-                ];
-                
-                const expenseData = [
-                    {% for expense_type, amount in report.expense_totals.items() %}
-                    {{ amount }},
-                    {% endfor %}
-                ];
-                
-                if (expenseData.length > 0) {
-                    const expenseChart = new Chart(expenseCtx, {
-                        type: 'doughnut',
-                        data: {
-                            labels: expenseLabels,
-                            datasets: [{
-                                data: expenseData,
-                                backgroundColor: [
-                                    '#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', 
-                                    '#9966FF', '#FF9F40', '#C9CBCF', '#8AC926',
-                                    '#1982C4', '#6A4C93', '#F15BB5', '#00BBF9'
-                                ]
-                            }]
-                        },
-                        options: {
-                            responsive: true,
-                            maintainAspectRatio: false,
-                            plugins: {
-                                legend: {
-                                    position: 'right',
-                                },
-                                tooltip: {
-                                    callbacks: {
-                                        label: function(context) {
-                                            const label = context.label || '';
-                                            const value = context.raw || 0;
-                                            const total = context.dataset.data.reduce((a, b) => a + b, 0);
-                                            const percentage = total > 0 ? Math.round((value / total) * 100) : 0;
-                                            return `${label}: AED ${value.toFixed(2)} (${percentage}%)`;
-                                        }
+    })();
+
+    // ════════════════════════════════════════════════════════════
+    // TABS — always run
+    // ════════════════════════════════════════════════════════════
+    (function () {
+        var tabButtons = document.querySelectorAll('.tab-btn');
+        var tabPanes = document.querySelectorAll('.tab-pane');
+        if (tabButtons.length === 0) return;
+
+        tabButtons.forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var target = this.dataset.tab;
+                tabButtons.forEach(function (b) { b.classList.remove('active'); });
+                tabPanes.forEach(function (p) { p.classList.remove('active'); });
+                this.classList.add('active');
+                var pane = document.getElementById('tab-' + target);
+                if (pane) pane.classList.add('active');
+            });
+        });
+    })();
+
+    // ════════════════════════════════════════════════════════════
+    // CHARTS — only if Chart.js loaded and data is present
+    // ════════════════════════════════════════════════════════════
+    (function () {
+        if (!window.Chart) return;
+
+        /* ---------- Expense doughnut ---------- */
+        var expCanvas = document.getElementById('expenseChart');
+        if (expCanvas) {
+            var expLabels = [
+                {% for et, amount in report.expense_totals.items() %}
+                '{% if expense_types and et in expense_types %}{{ expense_types[et] }}{% else %}{{ et|replace('_', ' ')|title }}{% endif %}'{{ ',' if not loop.last else '' }}
+                {% endfor %}
+            ];
+            var expValues = [
+                {% for et, amount in report.expense_totals.items() %}
+                {{ amount }}{{ ',' if not loop.last else '' }}
+                {% endfor %}
+            ];
+
+            if (expValues.length > 0) {
+                new Chart(expCanvas, {
+                    type: 'doughnut',
+                    data: {
+                        labels: expLabels,
+                        datasets: [{
+                            data: expValues,
+                            backgroundColor: [
+                                '#2563EB', '#16A34A', '#D97706', '#DC2626', '#8B5CF6',
+                                '#0891B2', '#EA580C', '#4F46E5', '#059669', '#B45309'
+                            ],
+                            borderWidth: 0
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '62%',
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: { boxWidth: 10, boxHeight: 10, font: { size: 11 }, padding: 8 }
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function (c) {
+                                        var total = c.dataset.data.reduce(function (a, b) { return a + b; }, 0);
+                                        var pct = total > 0 ? Math.round((c.raw / total) * 100) : 0;
+                                        return c.label + ': AED ' + Number(c.raw).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' (' + pct + '%)';
                                     }
                                 }
                             }
                         }
-                    });
-                } else {
-                    expenseCtx.parentElement.innerHTML = `
-                        <div class="alert alert-info">
-                            No expense data available for chart.
-                        </div>
-                    `;
-                }
-            }
-            
-            // Income Chart
-            const incomeCtx = document.getElementById('incomeChart');
-            if (incomeCtx) {
-                // Get data from template variables
-                const incomeLabels = [
-                    {% for income_type, amount in report.income_totals.items() %}
-                    {% if income_types and income_type in income_types %}
-                        '{{ income_types[income_type] }}',
-                    {% else %}
-                        '{{ income_type|replace('_', ' ')|title }}',
-                    {% endif %}
-                    {% endfor %}
-                ];
-                
-                const incomeData = [
-                    {% for income_type, amount in report.income_totals.items() %}
-                    {{ amount }},
-                    {% endfor %}
-                ];
-                
-                if (incomeData.length > 0) {
-                    const incomeChart = new Chart(incomeCtx, {
-                        type: 'doughnut',
-                        data: {
-                            labels: incomeLabels,
-                            datasets: [{
-                                data: incomeData,
-                                backgroundColor: [
-                                    '#4BC0C0', '#9966FF', '#FF9F40', '#36A2EB',
-                                    '#FFCE56', '#FF6384', '#C9CBCF', '#8AC926',
-                                    '#1982C4', '#6A4C93', '#F15BB5', '#00BBF9'
-                                ]
-                            }]
-                        },
-                        options: {
-                            responsive: true,
-                            maintainAspectRatio: false,
-                            plugins: {
-                                legend: {
-                                    position: 'right',
-                                },
-                                tooltip: {
-                                    callbacks: {
-                                        label: function(context) {
-                                            const label = context.label || '';
-                                            const value = context.raw || 0;
-                                            const total = context.dataset.data.reduce((a, b) => a + b, 0);
-                                            const percentage = total > 0 ? Math.round((value / total) * 100) : 0;
-                                            return `${label}: AED ${value.toFixed(2)} (${percentage}%)`;
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    });
-                } else {
-                    incomeCtx.parentElement.innerHTML = `
-                        <div class="alert alert-info">
-                            No income data available for chart.
-                        </div>
-                    `;
-                }
+                    }
+                });
             }
         }
-    </script>
-</body>
-</html>
+
+        /* ---------- Income doughnut ---------- */
+        var incCanvas = document.getElementById('incomeChart');
+        if (incCanvas) {
+            var incLabels = [
+                {% for it, amount in report.income_totals.items() %}
+                '{% if income_types and it in income_types %}{{ income_types[it] }}{% else %}{{ it|replace('_', ' ')|title }}{% endif %}'{{ ',' if not loop.last else '' }}
+                {% endfor %}
+            ];
+            var incValues = [
+                {% for it, amount in report.income_totals.items() %}
+                {{ amount }}{{ ',' if not loop.last else '' }}
+                {% endfor %}
+            ];
+
+            if (incValues.length > 0) {
+                new Chart(incCanvas, {
+                    type: 'doughnut',
+                    data: {
+                        labels: incLabels,
+                        datasets: [{
+                            data: incValues,
+                            backgroundColor: [
+                                '#16A34A', '#0891B2', '#8B5CF6', '#2563EB',
+                                '#D97706', '#4F46E5', '#EA580C', '#059669',
+                                '#DC2626', '#B45309', '#DB2777', '#0D9488'
+                            ],
+                            borderWidth: 0
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '62%',
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: { boxWidth: 10, boxHeight: 10, font: { size: 11 }, padding: 8 }
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function (c) {
+                                        var total = c.dataset.data.reduce(function (a, b) { return a + b; }, 0);
+                                        var pct = total > 0 ? Math.round((c.raw / total) * 100) : 0;
+                                        return c.label + ': AED ' + Number(c.raw).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' (' + pct + '%)';
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+        }
+    })();
+</script>
+{% endblock %}

@@ -1,115 +1,333 @@
-{% extends "base.html" %}
+{% extends 'base.html' %}
+{% block title %}Invoices — Transport Management{% endblock %}
+{% block page_heading %}Invoices{% endblock %}
 
-{% block title %}Invoices - Hadaf Al Nasar{% endblock %}
+{% block head %}
+<style>
+    /* ── Filter row ── */
+    .filter-row {
+        display: flex;
+        gap: 12px;
+        margin-bottom: 24px;
+        flex-wrap: wrap;
+        align-items: center;
+    }
+    .filter-label {
+        font-size: 11.5px;
+        font-weight: 600;
+        color: var(--text-secondary);
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+    }
+    .filter-pills {
+        display: flex;
+        gap: 2px;
+        background: #F3F5F8;
+        border-radius: 8px;
+        padding: 3px;
+    }
+    .filter-pill {
+        padding: 7px 14px;
+        border-radius: 6px;
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--text-secondary);
+        text-decoration: none;
+        transition: background 0.15s, color 0.15s;
+    }
+    .filter-pill:hover { color: var(--text); }
+    .filter-pill.active {
+        background: white;
+        color: var(--text);
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+    }
+
+    /* ── Buttons ── */
+    .btn-primary-dash {
+        padding: 9px 16px;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        text-decoration: none;
+        transition: background 0.15s;
+        border: 1px solid transparent;
+        background: var(--blue);
+        color: white;
+        white-space: nowrap;
+    }
+    .btn-primary-dash:hover { background: var(--blue-hover); color: white; }
+    .btn-primary-dash .lucide { width: 14px; height: 14px; pointer-events: none; }
+
+    /* ── List toolbar ── */
+    .list-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 20px;
+        border-bottom: 1px solid var(--border);
+        flex-wrap: wrap;
+    }
+    .list-toolbar-title {
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--navy);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .list-toolbar-title .count-badge {
+        background: var(--blue-bg);
+        color: var(--blue);
+        font-size: 11.5px;
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: 999px;
+    }
+
+    /* ── Table ── */
+    .activity-table .text-end { text-align: right; }
+    .activity-table td.actions-cell { text-align: right; white-space: nowrap; }
+    .type-badge {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 6px;
+        font-size: 11.5px;
+        font-weight: 600;
+        background: #EEF2FF;
+        color: var(--navy);
+    }
+
+    /* ── Action buttons ── */
+    .icon-link {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        border-radius: 6px;
+        color: var(--text-secondary);
+        border: 1px solid var(--border);
+        background: white;
+        margin-left: 4px;
+        transition: background 0.15s, color 0.15s, border-color 0.15s;
+        cursor: pointer;
+        padding: 0;
+    }
+    .icon-link:hover {
+        color: var(--blue);
+        border-color: var(--blue);
+        background: var(--blue-bg);
+    }
+    .icon-link.danger:hover {
+        color: var(--danger);
+        border-color: var(--danger);
+        background: var(--danger-bg);
+    }
+    .icon-link .lucide { width: 13px; height: 13px; pointer-events: none; }
+
+    form.inline-action { display: inline; }
+
+    /* ── Badges ── */
+    .dash-badge.is-paid    { background: var(--success-bg); color: var(--success); }
+    .dash-badge.is-pending,
+    .dash-badge.is-sent,
+    .dash-badge.is-partial { background: var(--warning-bg); color: var(--warning); }
+    .dash-badge.is-overdue,
+    .dash-badge.is-cancelled,
+    .dash-badge.is-void    { background: var(--danger-bg); color: var(--danger); }
+
+    /* ── Responsive ── */
+    @media (max-width: 640px) {
+        .list-toolbar { flex-direction: column; align-items: stretch; }
+    }
+
+    /* ── Low-DPR fallback ── */
+    @media (max-resolution: 1.4dppx) {
+        .dash-card {
+            border-width: 1.5px;
+            border-color: #C8D2DE;
+            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12),
+                        0 2px 8px rgba(15, 23, 42, 0.06);
+        }
+    }
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="container">
-    <h2>Invoices</h2>
-    
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <a href="{{ url_for('invoices.create_invoice') }}" class="btn btn-primary">
-            + Create New Invoice
+
+    {# Normalize invoices (list or paginated) and compute KPIs safely #}
+    {% set _items = invoices.items if (invoices and invoices.items is defined) else (invoices if invoices else []) %}
+    {% set _type = request.args.get('type', '') %}
+
+    {% set _kpis = namespace(total=0, paid=0, pending=0, overdue=0) %}
+    {% for inv in _items %}
+        {% set _kpis.total = _kpis.total + (inv.total_amount|float if inv.total_amount else 0) %}
+        {% set _s = (inv.status or '')|string|lower %}
+        {% if _s == 'paid' %}
+            {% set _kpis.paid = _kpis.paid + 1 %}
+        {% elif _s in ['pending', 'sent', 'partial'] %}
+            {% set _kpis.pending = _kpis.pending + 1 %}
+        {% elif _s == 'overdue' %}
+            {% set _kpis.overdue = _kpis.overdue + 1 %}
+        {% endif %}
+    {% endfor %}
+
+    <!-- Welcome -->
+    <div class="welcome">
+        <div>
+            <h1>Invoices</h1>
+            <p>Manage customer invoices, payments and outstanding balances.</p>
+        </div>
+        <a href="{{ url_for('invoices.create_invoice') }}" class="btn-primary-dash">
+            <i data-lucide="plus"></i>
+            <span>Create Invoice</span>
         </a>
-        <div class="btn-group">
-            <button type="button" class="btn btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown">
-                Filter by Type
-            </button>
-            <ul class="dropdown-menu">
-                <li><a class="dropdown-item" href="{{ url_for('invoices.list_invoices') }}">All Invoices</a></li>
-                <li><a class="dropdown-item" href="{{ url_for('invoices.list_invoices', type='vat') }}">VAT Invoices</a></li>
-                <li><a class="dropdown-item" href="{{ url_for('invoices.list_invoices', type='non_vat') }}">Non-VAT Invoices</a></li>
-            </ul>
+    </div>
+
+    <!-- KPI cards -->
+    <div class="kpi-grid">
+        <div class="dash-card kpi-card">
+            <div class="kpi-head">
+                <span class="kpi-label">Total Invoices</span>
+                <div class="kpi-icon blue"><i data-lucide="file-text"></i></div>
+            </div>
+            <div class="kpi-value">{{ _items|length }}</div>
+            <div class="kpi-sub">In current view</div>
+        </div>
+
+        <div class="dash-card kpi-card">
+            <div class="kpi-head">
+                <span class="kpi-label">Total Amount</span>
+                <div class="kpi-icon green"><i data-lucide="banknote"></i></div>
+            </div>
+            <div class="kpi-value">
+                <span class="currency">AED</span>{{ "%.2f"|format(_kpis.total) }}
+            </div>
+            <div class="kpi-sub">Invoiced total</div>
+        </div>
+
+        <div class="dash-card kpi-card">
+            <div class="kpi-head">
+                <span class="kpi-label">Pending / Sent</span>
+                <div class="kpi-icon amber"><i data-lucide="clock"></i></div>
+            </div>
+            <div class="kpi-value">{{ _kpis.pending }}</div>
+            <div class="kpi-sub">Awaiting payment</div>
+        </div>
+
+        <div class="dash-card kpi-card">
+            <div class="kpi-head">
+                <span class="kpi-label">Paid</span>
+                <div class="kpi-icon green"><i data-lucide="check-circle-2"></i></div>
+            </div>
+            <div class="kpi-value">{{ _kpis.paid }}</div>
+            <div class="kpi-sub">Completed</div>
         </div>
     </div>
 
-    <div class="card">
-        <div class="card-body">
-            {% if invoices %}
-            <div class="table-responsive">
-                <table class="table table-striped">
-                    <thead>
-                        <tr>
-                            <th>Invoice #</th>
-                            <th>Type</th>
-                            <th>Customer</th>
-                            <th>Issue Date</th>
-                            <th>Due Date</th>
-                            <th>Amount (AED)</th>
-                            <th>VAT (AED)</th>
-                            <th>Total (AED)</th>
-                            <th>Status</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for invoice in invoices %}
-                        <tr>
-                            <td>{{ invoice.invoice_number }}</td>
-                            <td>
-                                <span class="badge {% if invoice.invoice_type == 'vat' %}bg-info{% else %}bg-secondary{% endif %}">
-                                    {{ invoice.invoice_type|upper|replace('_', ' ') }}
-                                </span>
-                            </td>
-                            <td>{{ invoice.company_name if invoice.company_name else 'N/A' }}</td>
-                            <td>
-                                {% if invoice.issue_date %}
-                                    {% if invoice.issue_date is string %}
-                                        {{ invoice.issue_date[:10] }}
-                                    {% else %}
-                                        {{ invoice.issue_date.strftime('%d-%m-%Y') }}
-                                    {% endif %}
-                                {% else %}
-                                    N/A
-                                {% endif %}
-                            </td>
-                            <td>
-                                {% if invoice.due_date %}
-                                    {% if invoice.due_date is string %}
-                                        {{ invoice.due_date[:10] }}
-                                    {% else %}
-                                        {{ invoice.due_date.strftime('%d-%m-%Y') }}
-                                    {% endif %}
-                                {% else %}
-                                    N/A
-                                {% endif %}
-                            </td>
-                            <td>{{ "%.2f"|format(invoice.amount|float) if invoice.amount else '0.00' }}</td>
-                            <td>{{ "%.2f"|format(invoice.vat_amount|float) if invoice.vat_amount else '0.00' }}</td>
-                            <td>{{ "%.2f"|format(invoice.total_amount|float) if invoice.total_amount else '0.00' }}</td>
-                            <td>
-                                <span class="badge {% if invoice.status == 'paid' %}bg-success{% elif invoice.status in ['pending', 'sent', 'partial'] %}bg-warning{% else %}bg-danger{% endif %}">
-                                    {{ invoice.status|title }}
-                                </span>
-                            </td>
-                            <td>
-                                <a href="{{ url_for('invoices.view_invoice_details', invoice_id=invoice.id) }}" class="btn btn-sm btn-info">
-                                    <i class="fas fa-eye"></i> View
-                                </a>
-                                {% if invoice.status != 'paid' %}
-                                <form method="POST" action="{{ url_for('invoices.delete_invoice', invoice_id=invoice.id) }}" 
-                                      style="display: inline;" onsubmit="return confirm('Are you sure you want to delete this invoice?');">
-                                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                      <button type="submit" class="btn btn-sm btn-danger">
-                                      <i class="fas fa-trash"></i> Delete
-                                      </button> 
-                                </form>
-                                {% endif %}   
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-            {% else %}
-            <div class="text-center py-5">
-                <h4>No invoices found</h4>
-                <p>Create your first invoice to get started.</p>
-                <a href="{{ url_for('invoices.create_invoice') }}" class="btn btn-primary">
-                    Create First Invoice
-                </a>
-            </div>
-            {% endif %}
+    <!-- Filter pills -->
+    <div class="filter-row">
+        <span class="filter-label">Invoice type</span>
+        <div class="filter-pills">
+            <a href="{{ url_for('invoices.list_invoices') }}"
+               class="filter-pill {{ 'active' if not _type else '' }}">All</a>
+            <a href="{{ url_for('invoices.list_invoices', type='vat') }}"
+               class="filter-pill {{ 'active' if _type == 'vat' else '' }}">VAT</a>
+            <a href="{{ url_for('invoices.list_invoices', type='non_vat') }}"
+               class="filter-pill {{ 'active' if _type == 'non_vat' else '' }}">Non-VAT</a>
         </div>
     </div>
-</div>
+
+    <!-- Invoices table -->
+    <div class="dash-card">
+        <div class="list-toolbar">
+            <div class="list-toolbar-title">
+                Invoice Records
+                <span class="count-badge">{{ _items|length }}</span>
+            </div>
+        </div>
+
+        {% if _items %}
+        <div style="overflow-x:auto;">
+            <table class="activity-table">
+                <thead>
+                    <tr>
+                        <th>Invoice #</th>
+                        <th>Type</th>
+                        <th>Customer</th>
+                        <th>Issue Date</th>
+                        <th>Due Date</th>
+                        <th class="text-end">Amount</th>
+                        <th class="text-end">VAT</th>
+                        <th class="text-end">Total</th>
+                        <th>Status</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for invoice in _items %}
+                    {% set _st = (invoice.status or 'pending')|string|lower %}
+                    <tr>
+                        <td><span class="ref-mono">{{ invoice.invoice_number }}</span></td>
+                        <td>
+                            <span class="type-badge">
+                                {{ (invoice.invoice_type or '')|upper|replace('_', ' ') }}
+                            </span>
+                        </td>
+                        <td>{{ invoice.company_name if invoice.company_name else '—' }}</td>
+                        <td style="color:var(--text-secondary); white-space:nowrap;">
+                            {% if invoice.issue_date %}
+                                {% if invoice.issue_date is string %}{{ invoice.issue_date[:10] }}
+                                {% else %}{{ invoice.issue_date.strftime('%b %d, %Y') }}{% endif %}
+                            {% else %}—{% endif %}
+                        </td>
+                        <td style="color:var(--text-secondary); white-space:nowrap;">
+                            {% if invoice.due_date %}
+                                {% if invoice.due_date is string %}{{ invoice.due_date[:10] }}
+                                {% else %}{{ invoice.due_date.strftime('%b %d, %Y') }}{% endif %}
+                            {% else %}—{% endif %}
+                        </td>
+                        <td class="text-end amt">{{ "%.2f"|format(invoice.amount|float) if invoice.amount else '0.00' }}</td>
+                        <td class="text-end">{{ "%.2f"|format(invoice.vat_amount|float) if invoice.vat_amount else '0.00' }}</td>
+                        <td class="text-end amt">{{ "%.2f"|format(invoice.total_amount|float) if invoice.total_amount else '0.00' }}</td>
+                        <td><span class="dash-badge is-{{ _st }}">{{ _st|title }}</span></td>
+                        <td class="actions-cell">
+                            <a href="{{ url_for('invoices.view_invoice_details', invoice_id=invoice.id) }}"
+                               class="icon-link" title="View invoice">
+                                <i data-lucide="eye"></i>
+                            </a>
+                            {% if invoice.status != 'paid' %}
+                            <form method="POST"
+                                  action="{{ url_for('invoices.delete_invoice', invoice_id=invoice.id) }}"
+                                  class="inline-action"
+                                  onsubmit="return confirm('Delete this invoice? This cannot be undone.');">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="icon-link danger" title="Delete invoice">
+                                    <i data-lucide="trash-2"></i>
+                                </button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state" style="padding: 56px 20px;">
+            <i data-lucide="inbox"></i>
+            <p>No invoices found{% if _type %} for this type{% endif %}.</p>
+            <a href="{{ url_for('invoices.create_invoice') }}" class="btn-primary-dash" style="margin-top:12px;">
+                <i data-lucide="plus"></i>
+                <span>Create First Invoice</span>
+            </a>
+        </div>
+        {% endif %}
+    </div>
+
 {% endblock %}

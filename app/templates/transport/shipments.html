@@ -1,0 +1,351 @@
+{% extends 'base.html' %}
+{% block title %}Shipments — Transport Management{% endblock %}
+{% block page_heading %}Transport Operations{% endblock %}
+
+{% block head %}
+<style>
+    .btn-primary-dash, .btn-secondary-dash {
+        padding: 9px 16px; border-radius: 8px; font-size: 13px; font-weight: 600;
+        cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+        text-decoration: none; border: 1px solid transparent;
+        transition: background 0.15s, border-color 0.15s; white-space: nowrap;
+    }
+    .btn-primary-dash { background: var(--blue); color: white; }
+    .btn-primary-dash:hover { background: var(--blue-hover); color: white; }
+    .btn-secondary-dash { background: white; color: var(--text); border-color: var(--border); }
+    .btn-secondary-dash:hover { background: #F9FAFB; border-color: #D6DEE9; color: var(--text); }
+    .btn-primary-dash .lucide, .btn-secondary-dash .lucide { width: 14px; height: 14px; pointer-events: none; }
+
+    .filter-pills { display: flex; gap: 2px; background: #F3F5F8; border-radius: 8px; padding: 3px; }
+    .filter-pill {
+        padding: 7px 14px; border-radius: 6px; font-size: 12.5px; font-weight: 600;
+        color: var(--text-secondary); text-decoration: none;
+        transition: background 0.15s, color 0.15s;
+    }
+    .filter-pill:hover { color: var(--text); }
+    .filter-pill.active { background: white; color: var(--text); box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06); }
+
+    .list-toolbar {
+        display: flex; align-items: center; justify-content: space-between; gap: 12px;
+        padding: 14px 20px; border-bottom: 1px solid var(--border); flex-wrap: wrap;
+    }
+    .list-toolbar-title {
+        font-size: 15px; font-weight: 700; color: var(--navy);
+        display: flex; align-items: center; gap: 8px;
+    }
+    .count-badge {
+        background: var(--blue-bg); color: var(--blue); font-size: 11.5px;
+        font-weight: 600; padding: 2px 8px; border-radius: 999px;
+    }
+
+    .dash-badge.is-picked_up,
+    .dash-badge.is-in_transit,
+    .dash-badge.is-at_warehouse { background: var(--blue-bg); color: var(--blue); }
+    .dash-badge.is-out_for_delivery { background: var(--warning-bg); color: var(--warning); }
+    .dash-badge.is-delivered { background: var(--success-bg); color: var(--success); }
+
+    .icon-link {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 28px; height: 28px; border-radius: 6px;
+        color: var(--text-secondary); border: 1px solid var(--border);
+        background: white; margin-left: 4px;
+        transition: background 0.15s, color 0.15s, border-color 0.15s;
+        cursor: pointer; padding: 0;
+    }
+    .icon-link:hover { color: var(--blue); border-color: var(--blue); background: var(--blue-bg); }
+    .icon-link .lucide { width: 13px; height: 13px; pointer-events: none; }
+
+    .form-field label { display: block; font-size: 12px; font-weight: 600; color: var(--text); margin-bottom: 5px; }
+    .form-field .req { color: var(--danger); margin-left: 2px; }
+    #createShipmentForm input, #createShipmentForm select, #createShipmentForm textarea {
+        width: 100%; padding: 8px 11px; border: 1px solid var(--border); border-radius: 7px;
+        font-size: 13px; font-family: inherit; color: var(--text); background: white;
+        outline: none; transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    #createShipmentForm input:focus, #createShipmentForm select:focus, #createShipmentForm textarea:focus {
+        border-color: var(--blue); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+    }
+
+    .pagination-dash {
+        display: flex; align-items: center; justify-content: center; gap: 4px;
+        padding: 16px; border-top: 1px solid var(--border);
+    }
+    .pagination-dash a, .pagination-dash span {
+        display: inline-flex; align-items: center; justify-content: center;
+        min-width: 32px; height: 32px; padding: 0 10px; border-radius: 6px;
+        font-size: 12.5px; font-weight: 500; color: var(--text); text-decoration: none;
+        border: 1px solid var(--border); background: white;
+    }
+    .pagination-dash a:hover { border-color: var(--blue); background: var(--blue-bg); color: var(--blue); }
+    .pagination-dash .current { background: var(--blue); color: white; border-color: var(--blue); font-weight: 600; }
+    .pagination-dash .disabled { opacity: 0.45; }
+
+    @media (max-resolution: 1.4dppx) {
+        .dash-card {
+            border-width: 1.5px; border-color: #C8D2DE;
+            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12), 0 2px 8px rgba(15, 23, 42, 0.06);
+        }
+    }
+    @media (max-width: 768px) {
+        .list-toolbar { flex-direction: column; align-items: stretch; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+
+    <div class="welcome">
+        <div>
+            <h1>Shipments</h1>
+            <p>Track, dispatch and deliver shipments across the fleet.</p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <a href="{{ url_for('transport.vehicles') }}" class="btn-secondary-dash">
+                <i data-lucide="truck"></i><span>View Fleet</span>
+            </a>
+            <button type="button" class="btn-primary-dash"
+                    data-bs-toggle="modal" data-bs-target="#createShipmentModal">
+                <i data-lucide="plus"></i><span>New Shipment</span>
+            </button>
+        </div>
+    </div>
+
+    <div class="kpi-grid">
+        <div class="dash-card kpi-card">
+            <div class="kpi-head">
+                <span class="kpi-label">Pending</span>
+                <div class="kpi-icon amber"><i data-lucide="clock"></i></div>
+            </div>
+            <div class="kpi-value">{{ counts.pending }}</div>
+            <div class="kpi-sub">Awaiting pickup</div>
+        </div>
+        <div class="dash-card kpi-card">
+            <div class="kpi-head">
+                <span class="kpi-label">In Transit</span>
+                <div class="kpi-icon blue"><i data-lucide="navigation"></i></div>
+            </div>
+            <div class="kpi-value">{{ counts.in_transit }}</div>
+            <div class="kpi-sub">On the road</div>
+        </div>
+        <div class="dash-card kpi-card">
+            <div class="kpi-head">
+                <span class="kpi-label">Out for Delivery</span>
+                <div class="kpi-icon amber"><i data-lucide="package"></i></div>
+            </div>
+            <div class="kpi-value">{{ counts.out_for_delivery }}</div>
+            <div class="kpi-sub">Last leg</div>
+        </div>
+        <div class="dash-card kpi-card">
+            <div class="kpi-head">
+                <span class="kpi-label">Delivered</span>
+                <div class="kpi-icon green"><i data-lucide="check-circle-2"></i></div>
+            </div>
+            <div class="kpi-value">{{ counts.delivered }}</div>
+            <div class="kpi-sub">Completed</div>
+        </div>
+        <div class="dash-card kpi-card">
+            <div class="kpi-head">
+                <span class="kpi-label">Cancelled</span>
+                <div class="kpi-icon red"><i data-lucide="x-circle"></i></div>
+            </div>
+            <div class="kpi-value">{{ counts.cancelled }}</div>
+            <div class="kpi-sub">Terminated</div>
+        </div>
+    </div>
+
+    <div class="filter-row" style="display:flex; gap:8px; align-items:center; margin-bottom:24px; flex-wrap:wrap;">
+        <span style="font-size:11.5px; font-weight:600; color:var(--text-secondary); text-transform:uppercase; letter-spacing:0.4px;">Filter</span>
+        <div class="filter-pills">
+            {% for value, label in [
+                ('all', 'All'),
+                ('pending', 'Pending'),
+                ('in_transit', 'In Transit'),
+                ('delivered', 'Delivered'),
+                ('cancelled', 'Cancelled'),
+            ] %}
+            <a href="{{ url_for('transport.shipments', status=value) }}"
+               class="filter-pill {{ 'active' if current_status == value else '' }}">{{ label }}</a>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="dash-card">
+        <div class="list-toolbar">
+            <div class="list-toolbar-title">
+                Shipment Records
+                <span class="count-badge">{{ shipments.total }}</span>
+            </div>
+        </div>
+
+        {% if shipments.items %}
+        <div style="overflow-x:auto;">
+            <table class="activity-table">
+                <thead>
+                    <tr>
+                        <th>Tracking #</th>
+                        <th>Status</th>
+                        <th>Customer</th>
+                        <th>Route</th>
+                        <th class="text-end">Weight</th>
+                        <th>Vehicle</th>
+                        <th>ETA</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in shipments.items %}
+                    {% set st = (s.status or 'pending')|string|lower %}
+                    <tr>
+                        <td><span class="ref-mono">{{ s.tracking_number }}</span></td>
+                        <td><span class="dash-badge is-{{ st }}">{{ st|replace('_', ' ')|title }}</span></td>
+                        <td>{{ s.customer.company_name if s.customer else '—' }}</td>
+                        <td style="color:var(--text-secondary);">
+                            {% if s.origin_location or s.destination_location %}
+                                {{ s.origin_location or '?' }} → {{ s.destination_location or '?' }}
+                            {% else %}—{% endif %}
+                        </td>
+                        <td class="text-end">
+                            {% if s.weight_kg %}{{ "%.1f"|format(s.weight_kg) }} kg{% else %}—{% endif %}
+                        </td>
+                        <td>
+                            {% if s.assigned_vehicle %}
+                                <span class="ref-mono">{{ s.assigned_vehicle.registration_number }}</span>
+                            {% else %}—{% endif %}
+                        </td>
+                        <td style="color:var(--text-secondary);">
+                            {{ s.estimated_delivery_date.strftime('%b %d') if s.estimated_delivery_date else '—' }}
+                        </td>
+                        <td class="actions-cell">
+                            <a href="{{ url_for('transport.shipment_detail', shipment_id=s.id) }}"
+                               class="icon-link" title="Open">
+                                <i data-lucide="eye"></i>
+                            </a>
+                            {% if s.tracking_number %}
+                            <a href="{{ url_for('transport.track', tracking_number=s.tracking_number) }}"
+                               class="icon-link" title="Public tracking" target="_blank">
+                                <i data-lucide="external-link"></i>
+                            </a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if shipments.pages > 1 %}
+        <div class="pagination-dash">
+            {% if shipments.has_prev %}
+            <a href="{{ url_for('transport.shipments', status=current_status, page=shipments.prev_num) }}">← Prev</a>
+            {% else %}<span class="disabled">← Prev</span>{% endif %}
+
+            {% for p in shipments.iter_pages(left_edge=1, left_current=1, right_current=1, right_edge=1) %}
+                {% if p %}
+                    {% if p == shipments.page %}<span class="current">{{ p }}</span>
+                    {% else %}<a href="{{ url_for('transport.shipments', status=current_status, page=p) }}">{{ p }}</a>{% endif %}
+                {% else %}<span class="disabled">…</span>{% endif %}
+            {% endfor %}
+
+            {% if shipments.has_next %}
+            <a href="{{ url_for('transport.shipments', status=current_status, page=shipments.next_num) }}">Next →</a>
+            {% else %}<span class="disabled">Next →</span>{% endif %}
+        </div>
+        {% endif %}
+
+        {% else %}
+        <div class="empty-state" style="padding: 56px 20px;">
+            <i data-lucide="inbox"></i>
+            <p>No shipments found{% if current_status != 'all' %} with this filter{% endif %}.</p>
+            <button type="button" class="btn-primary-dash" style="margin-top:12px;"
+                    data-bs-toggle="modal" data-bs-target="#createShipmentModal">
+                <i data-lucide="plus"></i><span>Create First Shipment</span>
+            </button>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Create Shipment Modal -->
+    <div class="modal fade" id="createShipmentModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <form id="createShipmentForm" method="POST"
+                      action="{{ url_for('transport.shipment_create') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="modal-header">
+                        <h5 class="modal-title">New Shipment</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <div class="form-field">
+                                    <label>Customer <span class="req">*</span></label>
+                                    <select name="customer_id" required>
+                                        <option value="">Select Customer</option>
+                                        {% for c in customers %}
+                                        <option value="{{ c.id }}">{{ c.company_name }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-field">
+                                    <label>Project (optional)</label>
+                                    <select name="project_id">
+                                        <option value="">—</option>
+                                        {% for p in projects %}
+                                        <option value="{{ p.id }}">{{ p.name }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-field">
+                                    <label>Origin</label>
+                                    <input type="text" name="origin_location" placeholder="e.g. Dubai">
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-field">
+                                    <label>Destination</label>
+                                    <input type="text" name="destination_location" placeholder="e.g. Abu Dhabi">
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-field">
+                                    <label>Weight (kg)</label>
+                                    <input type="number" step="0.01" min="0" name="weight_kg" placeholder="0.00">
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-field">
+                                    <label>Volume (m³)</label>
+                                    <input type="number" step="0.01" min="0" name="volume_m3" placeholder="0.00">
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-field">
+                                    <label>Estimated Delivery</label>
+                                    <input type="date" name="estimated_delivery_date">
+                                </div>
+                            </div>
+                            <div class="col-md-12">
+                                <div class="form-field">
+                                    <label>Internal Notes</label>
+                                    <textarea name="internal_notes" rows="2" placeholder="Optional notes for ops team"></textarea>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn-secondary-dash" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn-primary-dash">
+                            <i data-lucide="plus"></i><span>Create Shipment</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+{% endblock %}

@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% block title %}Profit & Loss{% endblock %}
+{% block content %}
+<div class="container mt-4">
+    <h1 class="h3">Profit &amp; Loss</h1>
+    <p class="text-muted">
+        Period: <strong>{{ period|title }}</strong>
+        &nbsp;|&nbsp;
+        <a href="?period=today">Today</a> ·
+        <a href="?period=month">This Month</a> ·
+        <a href="?period=year">This Year</a> ·
+        <a href="?period=all">All Time</a>
+    </p>
+
+    <div class="row mb-4">
+        <div class="col-md-3"><div class="card p-3"><div class="text-muted small">Income</div><div class="h4">AED {{ "%.2f"|format(income_total) }}</div></div></div>
+        <div class="col-md-3"><div class="card p-3"><div class="text-muted small">Expenses (non-salary)</div><div class="h4">AED {{ "%.2f"|format(expense_only_total) }}</div></div></div>
+        <div class="col-md-3"><div class="card p-3"><div class="text-muted small">Salaries</div><div class="h4">AED {{ "%.2f"|format(salary_total) }}</div></div></div>
+        <div class="col-md-3"><div class="card p-3"><div class="text-muted small">Total Expenses</div><div class="h4">AED {{ "%.2f"|format(total_expenses) }}</div></div></div>
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="text-muted small">Net Profit / Loss</div>
+                    <div class="h2">AED {{ "%.2f"|format(profit) }}</div>
+                </div>
+                <div class="col-md-6">
+                    <div class="text-muted small">Profit Margin</div>
+                    <div class="h2">{{ "%.1f"|format(profit_margin) }}%</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

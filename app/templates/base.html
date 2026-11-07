@@ -3,72 +3,823 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}HADAF AL NASAR CARGO TRANSPORT{% endblock %}</title>
-
-    <!-- CSRF Token for AJAX -->
     <meta name="csrf-token" content="{{ csrf_token }}">
 
-    <!-- Bootstrap CSS -->
+    <title>{% block title %}{{ nav_meta(request.endpoint).label }} — Transport Management{% endblock %}</title>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Bootstrap CSS — kept for existing page compatibility -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
 
-    <!-- Custom CSS -->
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-
-    <!-- Font Awesome -->
+    <!-- Font Awesome — kept for existing page compatibility -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
-    <!-- jQuery (for some JavaScript functionality) -->
+    <!-- Bootstrap JS — kept for existing modals / dropdowns -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+    <!-- jQuery — kept for existing pages -->
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- ═══════════════════════════════════════════════════════════════
+         Design system — loaded AFTER Bootstrap so custom styles win
+         ═══════════════════════════════════════════════════════════════ -->
+    <style>
+        :root {
+            --navy: #172B4D;
+            --blue: #2563EB;
+            --blue-hover: #1D4ED8;
+            --bg: #E7ECF3;
+            --card: #FFFFFF;
+            --text: #172033;
+            --text-secondary: #718096;
+            --border: #CED6E0;
+            --success: #16A34A;
+            --warning: #D97706;
+            --danger: #DC2626;
+            --success-bg: #ECFDF5;
+            --warning-bg: #FFFBEB;
+            --danger-bg: #FEF2F2;
+            --blue-bg: #EFF6FF;
+            --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.10), 0 1px 2px rgba(15, 23, 42, 0.06);
+            --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08), 0 2px 4px rgba(15, 23, 42, 0.04);
+            --radius: 12px;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            font-size: 14px;
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            margin: 0;
+        }
+
+        .lucide { width: 18px; height: 18px; stroke-width: 1.75; flex-shrink: 0; }
+
+        /* ── Shell layout ───────────────────────────────── */
+        .app-shell {
+            display: grid;
+            grid-template-columns: 250px 1fr;
+            min-height: 100vh;
+        }
+
+        .app-sidebar {
+            background: var(--card);
+            border-right: 1px solid var(--border);
+            padding: 20px 16px;
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            overflow-y: auto;
+        }
+
+        .app-sidebar-brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 4px 8px 20px;
+            margin-bottom: 8px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .app-sidebar-logo {
+            width: 34px; height: 34px;
+            background: var(--navy);
+            border-radius: 9px;
+            display: grid; place-items: center;
+            color: white; flex-shrink: 0;
+        }
+        .app-sidebar-logo .lucide { width: 18px; height: 18px; color: white; }
+
+        .app-sidebar-brand-name { font-weight: 700; font-size: 14px; color: var(--navy); line-height: 1.2; }
+        .app-sidebar-brand-sub  { font-size: 11px; color: var(--text-secondary); font-weight: 500; }
+
+        .app-nav-group {
+            font-size: 10.5px; font-weight: 600;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            padding: 14px 8px 6px;
+        }
+
+        .app-nav-item {
+            display: flex; align-items: center; gap: 10px;
+            padding: 9px 10px;
+            border-radius: 8px;
+            color: var(--text);
+            font-weight: 500; font-size: 13.5px;
+            transition: background 0.15s, color 0.15s;
+            margin-bottom: 2px;
+            position: relative;
+            text-decoration: none;
+        }
+        .app-nav-item:hover { background: #F7F8FA; color: var(--text); }
+        .app-nav-item .lucide { color: var(--text-secondary); transition: color 0.15s; }
+        .app-nav-item.active { background: var(--blue-bg); color: var(--blue); font-weight: 600; }
+        .app-nav-item.active .lucide { color: var(--blue); }
+        .app-nav-item.active::before {
+            content: '';
+            position: absolute;
+            left: -16px; top: 9px; bottom: 9px;
+            width: 3px; background: var(--blue);
+            border-radius: 0 3px 3px 0;
+        }
+
+        .app-main { display: flex; flex-direction: column; min-width: 0; }
+
+        /* ── Topbar ─────────────────────────────────────── */
+        .app-topbar {
+            background: var(--card);
+            border-bottom: 1px solid var(--border);
+            padding: 14px 32px;
+            display: flex; align-items: center; gap: 24px;
+            position: sticky; top: 0; z-index: 10;
+        }
+
+        .app-topbar-titleblock { min-width: 180px; }
+        .app-topbar-title { font-size: 17px; font-weight: 700; color: var(--navy); line-height: 1.2; }
+
+        .app-breadcrumb {
+            display: flex; gap: 6px;
+            font-size: 12px; color: var(--text-secondary);
+            margin-top: 2px;
+        }
+        .app-breadcrumb .sep { color: #CBD5E1; }
+        .app-breadcrumb .current { color: var(--text); font-weight: 500; }
+
+        .app-search {
+            flex: 1; max-width: 420px; position: relative;
+            margin: 0 auto;
+        }
+        .app-search .lucide {
+            position: absolute; left: 12px; top: 50%;
+            transform: translateY(-50%);
+            width: 16px; height: 16px;
+            color: var(--text-secondary);
+            pointer-events: none;
+        }
+        .app-search input {
+            width: 100%;
+            padding: 9px 12px 9px 38px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 13px;
+            background: #F9FAFB;
+            color: var(--text);
+            outline: none;
+            transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+            font-family: inherit;
+        }
+        .app-search input:focus {
+            background: white;
+            border-color: var(--blue);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+        }
+
+        .app-topbar-actions { display: flex; align-items: center; gap: 8px; }
+
+        .app-icon-btn {
+            width: 36px; height: 36px;
+            border-radius: 8px;
+            display: grid; place-items: center;
+            color: var(--text-secondary);
+            position: relative;
+            transition: background 0.15s, color 0.15s;
+            border: none; background: none; cursor: pointer;
+        }
+        .app-icon-btn:hover { background: #F3F4F6; color: var(--text); }
+        .app-icon-btn .dot {
+            position: absolute; top: 8px; right: 9px;
+            width: 7px; height: 7px;
+            background: var(--danger);
+            border-radius: 50%;
+            border: 1.5px solid white;
+        }
+
+        .app-user-menu {
+            display: flex; align-items: center; gap: 10px;
+            padding: 4px 10px 4px 4px;
+            border-radius: 8px;
+            transition: background 0.15s;
+            color: var(--text); text-decoration: none;
+        }
+        .app-user-menu:hover { background: #F3F4F6; color: var(--text); }
+
+        .app-avatar {
+            width: 34px; height: 34px;
+            border-radius: 50%;
+            background: var(--navy);
+            color: white;
+            display: grid; place-items: center;
+            font-weight: 700; font-size: 12.5px;
+            flex-shrink: 0;
+        }
+        .app-user-info { line-height: 1.2; }
+        .app-user-name { font-size: 13px; font-weight: 600; color: var(--text); }
+        .app-user-role { font-size: 11.5px; color: var(--text-secondary); }
+        .app-user-menu .lucide { color: var(--text-secondary); }
+
+        /* ── Content area ───────────────────────────────── */
+        .app-content {
+            padding: 28px 32px 40px;
+            max-width: 1440px;
+            width: 100%;
+            margin: 0 auto;
+        }
+
+        /* ── Welcome ─────────────────────────────────────── */
+        .welcome {
+            display: flex; align-items: flex-start; justify-content: space-between;
+            gap: 20px; margin-bottom: 24px; flex-wrap: wrap;
+        }
+        .welcome h1 {
+            font-size: 24px; font-weight: 700;
+            color: var(--navy); margin-bottom: 4px;
+            letter-spacing: -0.3px;
+        }
+        .welcome p { color: var(--text-secondary); font-size: 14px; }
+
+        .date-range {
+            display: flex; background: white;
+            border: 1px solid var(--border);
+            border-radius: 10px; padding: 3px; gap: 2px;
+        }
+        .date-range a {
+            padding: 7px 14px; border-radius: 7px;
+            font-size: 13px; font-weight: 500;
+            color: var(--text-secondary);
+            transition: background 0.15s, color 0.15s;
+            text-decoration: none;
+        }
+        .date-range a:hover { color: var(--text); }
+        .date-range a.active { background: var(--navy); color: white; font-weight: 600; }
+
+        /* ── Cards (namespaced — no Bootstrap collision) ── */
+        .dash-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow-sm);
+        }
+
+        /* ── KPI ─────────────────────────────────────────── */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 16px; margin-bottom: 24px;
+        }
+        .kpi-card {
+            padding: 20px;
+            transition: box-shadow 0.15s, transform 0.15s, border-color 0.15s;
+            text-decoration: none; color: inherit;
+            display: block;
+        }
+        .kpi-card:hover {
+            box-shadow: var(--shadow-md);
+            transform: translateY(-1px);
+            border-color: #D6DEE9;
+            color: inherit;
+        }
+        .kpi-head {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-bottom: 14px;
+        }
+        .kpi-label { font-size: 12.5px; font-weight: 500; color: var(--text-secondary); }
+        .kpi-icon {
+            width: 34px; height: 34px; border-radius: 8px;
+            display: grid; place-items: center;
+        }
+        .kpi-icon .lucide { width: 16px; height: 16px; }
+        .kpi-icon.blue  { background: var(--blue-bg);    color: var(--blue);    }
+        .kpi-icon.green { background: var(--success-bg); color: var(--success); }
+        .kpi-icon.amber { background: var(--warning-bg); color: var(--warning); }
+        .kpi-icon.red   { background: var(--danger-bg);  color: var(--danger);  }
+        .kpi-icon.navy  { background: #EEF2FF;           color: var(--navy);    }
+
+        .kpi-value {
+            font-size: 24px; font-weight: 700; color: var(--navy);
+            line-height: 1.2; margin-bottom: 4px;
+            letter-spacing: -0.3px;
+            font-variant-numeric: tabular-nums;
+        }
+        .kpi-value .currency {
+            font-size: 13px; font-weight: 600;
+            color: var(--text-secondary);
+            margin-right: 4px;
+        }
+        .kpi-sub {
+            font-size: 12px; color: var(--text-secondary);
+            display: flex; gap: 6px; align-items: center; flex-wrap: wrap;
+        }
+        .kpi-sub strong { color: var(--text); font-weight: 600; }
+
+        /* ── Section title ─────────────────────────────── */
+        .section-title { font-size: 15px; font-weight: 700; color: var(--navy); margin-bottom: 12px; }
+
+        /* ── Quick actions ─────────────────────────────── */
+        .quick-actions {
+            display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
+            gap: 12px; margin-bottom: 24px;
+        }
+        .quick-action {
+            background: var(--card); border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 16px 12px;
+            display: flex; flex-direction: column; align-items: center; gap: 10px;
+            text-align: center;
+            transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+            box-shadow: var(--shadow-sm);
+            text-decoration: none; color: inherit;
+        }
+        .quick-action:hover {
+            border-color: var(--blue);
+            box-shadow: var(--shadow-md);
+            transform: translateY(-1px);
+            color: inherit;
+        }
+        .qa-icon {
+            width: 40px; height: 40px; border-radius: 10px;
+            display: grid; place-items: center;
+            background: var(--blue-bg); color: var(--blue);
+        }
+        .qa-icon .lucide { width: 18px; height: 18px; }
+        .quick-action span { font-size: 12.5px; font-weight: 600; color: var(--text); }
+
+        /* ── Overview panels ───────────────────────────── */
+        .overview-grid {
+            display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 16px; margin-bottom: 24px;
+        }
+        .dash-panel { padding: 20px; }
+        .panel-head {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-bottom: 16px; padding-bottom: 12px;
+            border-bottom: 1px solid var(--border);
+        }
+        .panel-head h3 { font-size: 15px; font-weight: 700; color: var(--navy); margin: 0; }
+        .panel-head .meta { font-size: 12px; color: var(--text-secondary); }
+
+        .shortcut-grid {
+            display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+        }
+        .shortcut {
+            display: flex; align-items: center; gap: 10px;
+            padding: 11px 12px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: #FAFBFC;
+            transition: background 0.15s, border-color 0.15s;
+            text-decoration: none; color: inherit;
+        }
+        .shortcut:hover { background: white; border-color: var(--blue); color: inherit; }
+        .sc-icon {
+            width: 32px; height: 32px; border-radius: 7px;
+            display: grid; place-items: center;
+            background: white; color: var(--blue);
+            flex-shrink: 0; border: 1px solid var(--border);
+        }
+        .sc-icon .lucide { width: 15px; height: 15px; }
+        .sc-label { font-size: 12.5px; font-weight: 600; color: var(--text); line-height: 1.3; }
+        .sc-meta  { font-size: 11px; color: var(--text-secondary); }
+
+        /* ── Activity table ───────────────────────────── */
+        .activity-table { width: 100%; border-collapse: collapse; }
+        .activity-table th {
+            text-align: left;
+            padding: 12px 16px;
+            font-size: 11.5px; font-weight: 600;
+            color: var(--text-secondary);
+            text-transform: uppercase; letter-spacing: 0.4px;
+            border-bottom: 1px solid var(--border);
+            background: #FAFBFC;
+        }
+        .activity-table td {
+            padding: 13px 16px; font-size: 13px;
+            color: var(--text);
+            border-bottom: 1px solid var(--border);
+            vertical-align: middle;
+        }
+        .activity-table tbody tr:last-child td { border-bottom: none; }
+        .activity-table tbody tr:hover { background: #FAFBFC; }
+
+        .activity-type { display: flex; align-items: center; gap: 10px; }
+        .at-icon {
+            width: 30px; height: 30px; border-radius: 7px;
+            display: grid; place-items: center;
+            background: var(--blue-bg); color: var(--blue);
+            flex-shrink: 0;
+        }
+        .at-icon .lucide { width: 14px; height: 14px; }
+        .at-title { font-weight: 500; font-size: 13px; }
+
+        .ref-mono {
+            font-family: 'SF Mono', Monaco, Consolas, monospace;
+            font-size: 12px; color: var(--text-secondary);
+        }
+        .amt {
+            font-weight: 600; color: var(--text);
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* ── Status badge (namespaced — no BS collision) ── */
+        .dash-badge {
+            display: inline-flex; align-items: center; gap: 5px;
+            padding: 3px 9px; border-radius: 999px;
+            font-size: 11.5px; font-weight: 600;
+        }
+        .dash-badge::before {
+            content: ''; width: 5px; height: 5px;
+            border-radius: 50%; background: currentColor;
+        }
+        .dash-badge.is-paid, .dash-badge.is-received,
+        .dash-badge.is-approved, .dash-badge.is-completed {
+            background: var(--success-bg); color: var(--success);
+        }
+        .dash-badge.is-pending, .dash-badge.is-processing,
+        .dash-badge.is-outstanding {
+            background: var(--warning-bg); color: var(--warning);
+        }
+        .dash-badge.is-overdue, .dash-badge.is-rejected,
+        .dash-badge.is-failed, .dash-badge.is-cancelled {
+            background: var(--danger-bg); color: var(--danger);
+        }
+        .dash-badge.is-blue, .dash-badge.is-default {
+            background: var(--blue-bg); color: var(--blue);
+        }
+
+        .empty-state { padding: 48px 20px; text-align: center; color: var(--text-secondary); }
+        .empty-state .lucide { width: 40px; height: 40px; margin: 0 auto 10px; color: #CBD5E1; }
+        .empty-state p { font-size: 13px; margin: 0; }
+
+        /* ── Flash alerts (namespaced) ─────────────────── */
+        .dash-alert {
+            padding: 12px 16px;
+            border-radius: 8px;
+            font-size: 13px;
+            margin-bottom: 16px;
+            border: 1px solid var(--border);
+        }
+        .dash-alert-success { background: var(--success-bg); color: var(--success); border-color: #A7F3D0; }
+        .dash-alert-danger  { background: var(--danger-bg);  color: var(--danger);  border-color: #FECACA; }
+        .dash-alert-warning { background: var(--warning-bg); color: var(--warning); border-color: #FDE68A; }
+        .dash-alert-info    { background: var(--blue-bg);    color: var(--blue);    border-color: #BFDBFE; }
+
+        /* ── Mobile menu toggle ────────────────────────── */
+        .app-menu-toggle {
+            display: none;
+            width: 36px; height: 36px;
+            border-radius: 8px;
+            background: #F3F4F6; color: var(--text);
+            place-items: center; margin-right: 4px;
+            border: none; cursor: pointer;
+        }
+
+        /* ── Responsive ────────────────────────────────── */
+        @media (max-width: 1280px) {
+            .kpi-grid      { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+            .quick-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        }
+        @media (max-width: 1024px) {
+            .overview-grid { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 900px) {
+            .app-shell { grid-template-columns: 1fr; }
+            .app-sidebar {
+                position: fixed; left: 0; top: 0;
+                width: 250px;
+                transform: translateX(-100%);
+                z-index: 100;
+                transition: transform 0.2s ease;
+                box-shadow: 4px 0 24px rgba(15, 23, 42, 0.08);
+            }
+            .app-sidebar.open { transform: translateX(0); }
+            .app-menu-toggle { display: grid; }
+            .app-topbar { padding: 12px 16px; gap: 12px; }
+            .app-content { padding: 20px 16px 32px; }
+            .app-search { max-width: none; }
+            .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .quick-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+        @media (max-width: 640px) {
+            .kpi-grid { grid-template-columns: 1fr; }
+            .quick-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .app-topbar-titleblock { display: none; }
+            .app-user-info { display: none; }
+            .welcome { flex-direction: column; }
+            .date-range { width: 100%; }
+            .date-range a { flex: 1; text-align: center; }
+            .shortcut-grid { grid-template-columns: 1fr; }
+        }
+
+        /* ── Diagnostic / safety overrides ── */
+        .app-main {
+            align-items: stretch !important;
+            justify-content: flex-start !important;
+        }
+        .app-content {
+            padding: 28px 32px 40px;
+            max-width: 1440px;
+            width: 100%;
+            margin-left: auto;
+            margin-right: auto;
+        }
+            /* ── Low-DPR displays (below 1.5) get thicker borders + shadows ──
+           Reason: on 1x DPR, a 1px border anti-aliases to ~50% opacity and
+           disappears. A 2px border renders as 2 solid physical pixels — always
+           visible. This media query is ignored on retina/1.5x displays. */
+        @media (max-resolution: 1.4dppx) {
+            .dash-card {
+                border-width: 1.5px;
+                border-color: #C8D2DE;
+                box-shadow:
+                    0 1px 4px rgba(15, 23, 42, 0.12),
+                    0 2px 8px rgba(15, 23, 42, 0.06);
+            }
+            .kpi-card,
+            .quick-action,
+            .chart-card,
+            .insight-card {
+                border-width: 1.5px;
+            }
+        }
+    </style>
 
     {% block head %}{% endblock %}
 </head>
 <body>
 
-    <!-- Navbar -->
-    <nav class="navbar navbar-expand-lg navbar-light bg-light">
-        <div class="container-fluid">
-            <a class="navbar-brand" href="{{ url_for('dashboard.dashboard') }}">HADAF AL NASAR CARGO TRANSPORT</a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-            <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav ms-auto">
-                    {% if current_user.is_authenticated %}
-                        <li class="nav-item"><a class="nav-link" href="{{ url_for('dashboard.dashboard') }}">Dashboard</a></li>
-                        <li class="nav-item"><a class="nav-link" href="{{ url_for('customers.customers') }}">Customers</a></li>
-                        <li class="nav-item"><a class="nav-link" href="{{ url_for('invoices.list_invoices') }}">Invoices</a></li>
-                        <li class="nav-item"><a class="nav-link" href="{{ url_for('income.incomes') }}">Incomes</a></li>
-                        <li class="nav-item"><a class="nav-link" href="{{ url_for('auth.logout') }}">Logout</a></li>
-                    {% else %}
-                        <li class="nav-item"><a class="nav-link" href="{{ url_for('auth.login_route') }}">Login</a></li>
-                    {% endif %}
-                </ul>
+<div class="app-shell">
+
+    <!-- ═══════════════════════════════════════════════════════════
+         SIDEBAR
+         ═══════════════════════════════════════════════════════════ -->
+    {% set _endpoint = request.endpoint or '' %}
+    {% set _prefix = _endpoint.split('.')[0] if '.' in _endpoint else _endpoint %}
+    {% set _default_label = _prefix.replace('_', ' ').title() if _prefix else '' %}
+    {% set _nav_map = {
+        'dashboard':        {'nav': 'dashboard',        'label': 'Dashboard',           'breadcrumb': ['Home', 'Dashboard']},
+        'customers':        {'nav': 'customers',        'label': 'Customers',           'breadcrumb': ['Home', 'Customers']},
+        'invoices':         {'nav': 'invoices',         'label': 'Invoices',            'breadcrumb': ['Home', 'Invoices']},
+        'income':           {'nav': 'income',           'label': 'Income',              'breadcrumb': ['Home', 'Finance', 'Income']},
+        'expense':          {'nav': 'expenses',         'label': 'Expenses',            'breadcrumb': ['Home', 'Finance', 'Expenses']},
+        'financial_report': {'nav': 'financial_reports','label': 'Financial Reports',   'breadcrumb': ['Home', 'Finance', 'Financial Reports']},
+        'employee':         {'nav': 'employees',        'label': 'Employees',           'breadcrumb': ['Home', 'HR', 'Employees']},
+        'salary':           {'nav': 'payroll',          'label': 'Payroll',             'breadcrumb': ['Home', 'HR', 'Payroll']},
+        'shipment':         {'nav': 'transport',        'label': 'Transport Operations','breadcrumb': ['Home', 'Transport Operations']},
+        'auth':             {'nav': None,               'label': 'Authentication',      'breadcrumb': ['Auth']}
+    } %}
+    {% set _meta = _nav_map.get(_prefix, {'nav': None, 'label': _default_label, 'breadcrumb': ['Home', _default_label]}) %}
+    {% set _nav = _meta.nav %}
+        <aside class="app-sidebar" id="appSidebar">
+        <div class="app-sidebar-brand">
+            <div class="app-sidebar-logo">
+                <i data-lucide="truck"></i>
+            </div>
+            <div>
+                <div class="app-sidebar-brand-name">Transport Management</div>
+                <div class="app-sidebar-brand-sub">Cargo &amp; Logistics</div>
             </div>
         </div>
-    </nav>
 
-    <!-- Main content -->
-    <div class="container mt-4">
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
+        <div class="app-nav-group">Overview</div>
+        <a href="{{ url_for('dashboard.dashboard') }}"
+           class="app-nav-item {{ 'active' if _nav == 'dashboard' else '' }}">
+            <i data-lucide="layout-dashboard"></i>
+            Dashboard
+        </a>
+
+        <div class="app-nav-group">Operations</div>
+        <a href="{{ url_for('transport.shipments') }}" class="app-nav-item {{ 'active' if _nav == 'transport' else '' }}" title="Not yet available">
+            <i data-lucide="truck"></i>
+            Transport Operations
+        </a>
+
+        <a href="{{ url_for('transport.drivers') }}"
+           class="app-nav-item">
+            <i data-lucide="user-round"></i>
+            Drivers
+        </a>
+        <a href="{{ url_for('customers.customers') }}"
+           class="app-nav-item {{ 'active' if _nav == 'customers' else '' }}">
+            <i data-lucide="users"></i>
+            Customers
+        </a>
+        <a href="{{ url_for('invoices.list_invoices') }}"
+           class="app-nav-item {{ 'active' if _nav == 'invoices' else '' }}">
+            <i data-lucide="file-text"></i>
+            Invoices
+        </a>
+
+        <div class="app-nav-group">Finance</div>
+        <a href="{{ url_for('income.incomes') }}"
+           class="app-nav-item {{ 'active' if _nav == 'income' else '' }}">
+            <i data-lucide="trending-up"></i>
+            Income
+        </a>
+        <a href="{{ url_for('expense.expenses') }}"
+           class="app-nav-item {{ 'active' if _nav == 'expenses' else '' }}">
+            <i data-lucide="receipt"></i>
+            Expenses
+        </a>
+        <a href="{{ url_for('financial_report.financial_report') }}"
+           class="app-nav-item {{ 'active' if _nav == 'financial_reports' else '' }}">
+            <i data-lucide="bar-chart-3"></i>
+            Financial Reports
+        </a>
+
+        <div class="app-nav-group">Human Resources</div>
+        <a href="{{ url_for('employee.employees') }}"
+           class="app-nav-item {{ 'active' if _nav == 'employees' else '' }}">
+            <i data-lucide="user-round"></i>
+            Employees
+        </a>
+        <a href="{{ url_for('salary.salaries') }}"
+           class="app-nav-item {{ 'active' if _nav == 'payroll' else '' }}">
+            <i data-lucide="wallet"></i>
+            Payroll
+        </a>
+
+        <div class="app-nav-group">System</div>
+        <a href="#" class="app-nav-item" title="Not yet available">
+            <i data-lucide="settings"></i>
+            Settings
+        </a>
+    </aside>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         MAIN
+         ═══════════════════════════════════════════════════════════ -->
+    <div class="app-main">
+
+                <!-- Topbar -->
+        <header class="app-topbar">
+            <button class="app-menu-toggle"
+                    onclick="document.getElementById('appSidebar').classList.toggle('open')"
+                    aria-label="Toggle menu">
+                <i data-lucide="menu"></i>
+            </button>
+
+            <div class="app-topbar-titleblock">
+                <div class="app-topbar-title">
+                    {% block page_heading %}{{ _meta.label }}{% endblock %}
+                </div>
+                <div class="app-breadcrumb">
+                    {% block breadcrumb %}
+                        {% for crumb in _meta.breadcrumb %}
+                            {% if not loop.last %}
+                                <span>{{ crumb }}</span>
+                                <span class="sep">/</span>
+                            {% else %}
+                                <span class="current">{{ crumb }}</span>
+                            {% endif %}
+                        {% endfor %}
+                    {% endblock %}
+                </div>
+            </div>
+
+            <form class="app-search" method="GET" action="{{ url_for('dashboard.search') }}">
+                <i data-lucide="search"></i>
+                <input type="text" name="q"
+                       placeholder="Search invoices, customers, employees…"
+                       value="{{ request.args.get('q', '') }}"
+                       aria-label="Search">
+            </form>
+
+            <div class="app-topbar-actions">
+                <!-- Notifications bell -->
+                <div class="dropdown">
+                    <button class="app-icon-btn" id="notifBell"
+                            data-bs-toggle="dropdown" aria-expanded="false"
+                            title="Notifications" aria-label="Notifications">
+                        <i data-lucide="bell"></i>
+                        <span class="dot" id="notifDot" style="display:none;"></span>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end" id="notifMenu"
+                        style="min-width:340px;max-height:420px;overflow-y:auto;">
+                        <li class="dropdown-header d-flex justify-content-between align-items-center">
+                            <strong>Notifications</strong>
+                            <span class="badge bg-secondary" id="notifCount" style="display:none;">0</span>
+                        </li>
+                        <li id="notifLoading" class="dropdown-item text-muted small">Loading…</li>
+                    </ul>
+                </div>
+
+                <!-- User menu -->
+                <div class="dropdown">
+                    <a href="#" class="app-user-menu" data-bs-toggle="dropdown" aria-expanded="false">
+                        <div class="app-avatar">
+                            {{ (current_user.username[:2]|upper) if current_user.is_authenticated and current_user.username else 'AD' }}
+                        </div>
+                        <div class="app-user-info">
+                            <div class="app-user-name">
+                                {{ current_user.username|title if current_user.is_authenticated else 'Administrator' }}
+                            </div>
+                            <div class="app-user-role">
+                                {{ current_user.user_type|title if current_user.is_authenticated and current_user.user_type else 'Administrator' }}
+                            </div>
+                        </div>
+                        <i data-lucide="chevron-down" style="width:14px;height:14px;"></i>
+                    </a>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        {% if current_user.is_authenticated %}
+                        <li><a class="dropdown-item" href="{{ url_for('auth.logout') }}">Logout</a></li>
+                        {% else %}
+                        <li><a class="dropdown-item" href="{{ url_for('auth.login_route') }}">Login</a></li>
+                        {% endif %}
+                    </ul>
+                </div>
+            </div>
+        </header>
+
+        <!-- Content -->
+        <main class="app-content">
+            {% with messages = get_flashed_messages(with_categories=true) %}
                 {% for category, message in messages %}
-                    <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
-                        {{ message }}
-                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                    </div>
+                    <div class="dash-alert dash-alert-{{ category }}">{{ message }}</div>
                 {% endfor %}
-            {% endif %}
-        {% endwith %}
+            {% endwith %}
 
-        {% block content %}{% endblock %}
+            {% block content %}{% endblock %}
+        </main>
     </div>
+</div>
 
-    <!-- Bootstrap JS -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<!-- Lucide icons -->
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<script>
+    if (window.lucide) lucide.createIcons();
 
-    {% block scripts %}{% endblock %}
+    // Close mobile sidebar when clicking outside
+    document.addEventListener('click', function (e) {
+        const sidebar = document.getElementById('appSidebar');
+        if (!sidebar) return;
+        const toggle = e.target.closest('.app-menu-toggle');
+        if (
+            window.innerWidth <= 900 &&
+            sidebar.classList.contains('open') &&
+            !toggle &&
+            !sidebar.contains(e.target)
+        ) {
+            sidebar.classList.remove('open');
+        }
+    });
+
+        // ── Notifications fetch ──
+    (function () {
+        const dot = document.getElementById('notifDot');
+        const menu = document.getElementById('notifMenu');
+        const countEl = document.getElementById('notifCount');
+        const loading = document.getElementById('notifLoading');
+        if (!menu) return;
+
+        fetch('{{ url_for("dashboard.notifications_api") }}')
+            .then(r => r.json())
+            .then(data => {
+                if (loading) loading.remove();
+
+                if (!data.success || !data.items || data.items.length === 0) {
+                    const li = document.createElement('li');
+                    li.className = 'dropdown-item text-muted small';
+                    li.textContent = 'No new notifications';
+                    menu.appendChild(li);
+                    return;
+                }
+
+                if (dot) dot.style.display = 'block';
+                if (countEl) {
+                    countEl.textContent = data.count;
+                    countEl.style.display = 'inline';
+                }
+
+                data.items.forEach(item => {
+                    const li = document.createElement('li');
+                    const a = document.createElement('a');
+                    a.href = item.link || '#';
+                    a.className = 'dropdown-item';
+                    a.style.padding = '10px 14px';
+                    a.innerHTML = `
+                        <div style="font-size:13px;font-weight:600;">${item.title}</div>
+                        <div style="font-size:12px;color:#718096;">${item.message}</div>
+                    `;
+                    li.appendChild(a);
+                    menu.appendChild(li);
+                });
+            })
+            .catch(err => {
+                if (loading) loading.textContent = 'Could not load notifications';
+                console.error('Notifications:', err);
+            });
+    })();
+</script>
+
+{% block scripts %}{% endblock %}
 
 </body>
 </html>

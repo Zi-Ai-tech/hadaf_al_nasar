@@ -1,392 +1,580 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Expenses - Hadaf Al Nasar</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-</head>
-<body>
-    <div class="container-fluid">
-        <div class="row">
-            <!-- Sidebar -->
-            <nav id="sidebar" class="col-md-3 col-lg-2 d-md-block bg-light sidebar">
-                <div class="position-sticky">
-                    <ul class="nav flex-column">
-                        <li class="nav-item">
-                            <a class="nav-link" href="{{ url_for('dashboard.dashboard') }}">
-                                <i class="fas fa-tachometer-alt"></i>
-                                Dashboard
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="{{ url_for('employee.employees') }}">
-                                <i class="fas fa-users"></i>
-                                Employees
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="{{ url_for('salary.salaries') }}">
-                                <i class="fas fa-money-bill-wave"></i>
-                                Salaries
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link active" href="{{ url_for('expense.expenses') }}">
-                                <i class="fas fa-receipt"></i>
-                                Expenses
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="{{ url_for('income.incomes') }}">
-                                <i class="fas fa-money-bill-trend-up"></i>
-                                Incomes
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="{{ url_for('financial_report.financial_report') }}">
-                                <i class="fas fa-chart-line"></i>
-                                Financial Reports
-                            </a>
-                        </li>
-                    </ul>
-                </div>
-            </nav>
+{% extends 'base.html' %}
+{% block title %}Expenses — Transport Management{% endblock %}
+{% block page_heading %}Expenses{% endblock %}
 
-            <!-- Main content -->
-            <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
-                <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
-                    <h1 class="h2">Expenses Management</h1>
-                    <div class="btn-toolbar mb-2 mb-md-0">
-                        <a href="{{ url_for('expense.expenses') }}" class="btn btn-sm btn-outline-secondary">
-                            <i class="fas fa-sync-alt"></i> Refresh
-                        </a>
-                    </div>
-                </div>
+{% block head %}
+<style>
+    /* ── Form card ── */
+    .expense-form-card {
+        padding: 20px;
+        margin-bottom: 24px;
+    }
+    .expense-form-card .panel-head {
+        margin-bottom: 16px;
+        padding-bottom: 14px;
+    }
+    .form-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 12px;
+        margin-bottom: 12px;
+    }
+    .form-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .form-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .form-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 
-                <!-- Flash messages -->
-                {% with messages = get_flashed_messages(with_categories=true) %}
-                    {% if messages %}
-                        {% for category, message in messages %}
-                            <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
-                                {{ message }}
-                                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                            </div>
-                        {% endfor %}
-                    {% endif %}
-                {% endwith %}
+    .form-field label {
+        display: block;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text);
+        margin-bottom: 5px;
+    }
+    .form-field .req { color: var(--danger); margin-left: 2px; }
 
-                <div class="row mb-4">
-                    <!-- Summary Cards -->
-                    <div class="col-md-3">
-                        <div class="card bg-primary text-white mb-3">
-                            <div class="card-body">
-                                <h6 class="card-title">Total Expenses</h6>
-                                <h3>AED {{ "%.2f"|format(total_amount|default(0)) }}</h3>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="card bg-warning text-white mb-3">
-                            <div class="card-body">
-                                <h6 class="card-title">Pending Approval</h6>
-                                <h3>{{ pending_count|default(0) }}</h3>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="card bg-success text-white mb-3">
-                            <div class="card-body">
-                                <h6 class="card-title">Approved</h6>
-                                <h3>{{ approved_count|default(0) }}</h3>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="card bg-danger text-white mb-3">
-                            <div class="card-body">
-                                <h6 class="card-title">Overdue</h6>
-                                <h3>{{ overdue_count|default(0) }}</h3>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+    .expense-form-card input[type="text"],
+    .expense-form-card input[type="number"],
+    .expense-form-card input[type="date"],
+    .expense-form-card select,
+    .expense-form-card textarea {
+        width: 100%;
+        padding: 8px 11px;
+        border: 1px solid var(--border);
+        border-radius: 7px;
+        font-size: 13px;
+        font-family: inherit;
+        color: var(--text);
+        background: white;
+        outline: none;
+        transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .expense-form-card input:focus,
+    .expense-form-card select:focus,
+    .expense-form-card textarea:focus {
+        border-color: var(--blue);
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+    }
+    .expense-form-card textarea {
+        resize: vertical;
+        min-height: 44px;
+    }
 
-                <div class="row">
-                    <!-- Expense form -->
-                    <div class="col-md-5">
-                        <div class="card mb-4">
-                            <div class="card-header">
-                                <h5 class="card-title">Record New Expense</h5>
-                            </div>
-                            <div class="card-body">
-                                <form method="POST" action="{{ url_for('expense.create_expense') }}">
-                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    
-                                    <div class="mb-3">
-                                        <label for="project_id" class="form-label">Project *</label>
-                                        <select class="form-select" id="project_id" name="project_id" required>
-                                            <option value="">Select Project</option>
-                                            {% for project in projects %}
-                                            <option value="{{ project.id }}">{{ project.name }}</option>
-                                            {% endfor %}
-                                        </select>
-                                    </div>
+    .form-section-title {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--text-secondary);
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        margin: 4px 0 8px;
+    }
+    .form-section-title:not(:first-child) {
+        margin-top: 14px;
+        padding-top: 14px;
+        border-top: 1px solid var(--border);
+    }
 
-                                    <div class="mb-3">
-                                        <label for="expense_type" class="form-label">Expense Type *</label>
-                                        <select class="form-select" id="expense_type" name="expense_type" required>
-                                            <option value="">Select Type</option>
-                                            {% for type_key, type_value in expense_types.items() %}
-                                            <option value="{{ type_key }}">{{ type_value }}</option>
-                                            {% endfor %}
-                                        </select>
-                                    </div>
+    .form-actions {
+        display: flex;
+        gap: 8px;
+        justify-content: flex-end;
+        margin-top: 16px;
+        padding-top: 16px;
+        border-top: 1px solid var(--border);
+    }
 
-                                    <div class="row">
-                                        <div class="col-md-6">
-                                            <div class="mb-3">
-                                                <label for="amount" class="form-label">Amount *</label>
-                                                <input type="number" step="0.01" class="form-control" id="amount" name="amount" required>
-                                            </div>
-                                        </div>
-                                        <div class="col-md-6">
-                                            <div class="mb-3">
-                                                <label for="currency" class="form-label">Currency *</label>
-                                                <select class="form-select" id="currency" name="currency" required>
-                                                    <option value="AED" selected>AED</option>
-                                                    <option value="USD">USD</option>
-                                                    <option value="EUR">EUR</option>
-                                                </select>
-                                            </div>
-                                        </div>
-                                    </div>
+    /* ── Buttons (same design as financial report) ── */
+    .btn-primary-dash,
+    .btn-secondary-dash {
+        padding: 9px 16px;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        text-decoration: none;
+        transition: background 0.15s, border-color 0.15s;
+        border: 1px solid transparent;
+    }
+    .btn-primary-dash {
+        background: var(--blue);
+        color: white;
+    }
+    .btn-primary-dash:hover { background: var(--blue-hover); color: white; }
+    .btn-secondary-dash {
+        background: white;
+        color: var(--text);
+        border-color: var(--border);
+    }
+    .btn-secondary-dash:hover {
+        background: #F9FAFB;
+        border-color: #D6DEE9;
+        color: var(--text);
+    }
+    .btn-primary-dash .lucide,
+    .btn-secondary-dash .lucide { width: 14px; height: 14px; pointer-events: none; }
 
-                                    <div class="mb-3">
-                                        <label for="description" class="form-label">Description *</label>
-                                        <textarea class="form-control" id="description" name="description" rows="2" required></textarea>
-                                    </div>
+    /* ── List toolbar ── */
+    .list-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 20px;
+        border-bottom: 1px solid var(--border);
+        flex-wrap: wrap;
+    }
+    .list-toolbar-title {
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--navy);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .list-toolbar-title .count-badge {
+        background: var(--blue-bg);
+        color: var(--blue);
+        font-size: 11.5px;
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: 999px;
+    }
 
-                                    <div class="row">
-                                        <div class="col-md-6">
-                                            <div class="mb-3">
-                                                <label for="expense_date" class="form-label">Expense Date *</label>
-                                                <input type="date" class="form-control" id="expense_date" name="expense_date" required>
-                                            </div>
-                                        </div>
-                                        <div class="col-md-6">
-                                            <div class="mb-3">
-                                                <label for="due_date" class="form-label">Due Date</label>
-                                                <input type="date" class="form-control" id="due_date" name="due_date">
-                                            </div>
-                                        </div>
-                                    </div>
+    .filter-pills {
+        display: flex;
+        gap: 2px;
+        background: #F3F5F8;
+        border-radius: 8px;
+        padding: 3px;
+    }
+    .filter-pill {
+        padding: 5px 12px;
+        border-radius: 6px;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text-secondary);
+        text-decoration: none;
+        transition: background 0.15s, color 0.15s;
+    }
+    .filter-pill:hover { color: var(--text); }
+    .filter-pill.active {
+        background: white;
+        color: var(--text);
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+    }
 
-                                    <div class="mb-3">
-                                        <label for="category" class="form-label">Category</label>
-                                        <select class="form-select" id="category" name="category">
-                                            <option value="">Select Category</option>
-                                            <option value="operational">Operational</option>
-                                            <option value="vehicle">Vehicle</option>
-                                            <option value="employee">Employee</option>
-                                            <option value="office">Office</option>
-                                            <option value="administrative">Administrative</option>
-                                        </select>
-                                    </div>
+    /* ── Table ── */
+    .activity-table .text-end { text-align: right; }
+    .activity-table td.actions-cell { text-align: right; white-space: nowrap; }
 
-                                    <div class="mb-3">
-                                        <label for="payment_method" class="form-label">Payment Method</label>
-                                        <select class="form-select" id="payment_method" name="payment_method">
-                                            <option value="">Select Method</option>
-                                            <option value="cash">Cash</option>
-                                            <option value="bank_transfer">Bank Transfer</option>
-                                            <option value="cheque">Cheque</option>
-                                            <option value="card">Card</option>
-                                        </select>
-                                    </div>
+    .icon-link {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        border-radius: 6px;
+        color: var(--text-secondary);
+        border: 1px solid var(--border);
+        background: white;
+        margin-left: 4px;
+        transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+    .icon-link:hover {
+        color: var(--blue);
+        border-color: var(--blue);
+        background: var(--blue-bg);
+    }
+    .icon-link.danger:hover {
+        color: var(--danger);
+        border-color: var(--danger);
+        background: var(--danger-bg);
+    }
+    .icon-link .lucide { width: 13px; height: 13px; }
 
-                                    <div class="mb-3">
-                                        <label for="vehicle_id" class="form-label">Vehicle (if applicable)</label>
-                                        <select class="form-select" id="vehicle_id" name="vehicle_id">
-                                            <option value="">Select Vehicle</option>
-                                            {% for vehicle in vehicles %}
-                                            <option value="{{ vehicle.id }}">{{ vehicle.registration_number }} - {{ vehicle.vehicle_type }}</option>
-                                            {% endfor %}
-                                        </select>
-                                    </div>
+    /* ── Pagination ── */
+    .pagination-dash {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        padding: 16px;
+        border-top: 1px solid var(--border);
+    }
+    .pagination-dash a,
+    .pagination-dash span {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 32px;
+        height: 32px;
+        padding: 0 10px;
+        border-radius: 6px;
+        font-size: 12.5px;
+        font-weight: 500;
+        color: var(--text);
+        text-decoration: none;
+        border: 1px solid var(--border);
+        background: white;
+        transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+    .pagination-dash a:hover {
+        border-color: var(--blue);
+        background: var(--blue-bg);
+        color: var(--blue);
+    }
+    .pagination-dash .current {
+        background: var(--blue);
+        color: white;
+        border-color: var(--blue);
+        font-weight: 600;
+    }
+    .pagination-dash .disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+    }
 
-                                    <div class="mb-3">
-                                        <label for="employee_id" class="form-label">Employee (if applicable)</label>
-                                        <select class="form-select" id="employee_id" name="employee_id">
-                                            <option value="">Select Employee</option>
-                                            {% for employee in employees %}
-                                            <option value="{{ employee.id }}">{{ employee.name }} - {{ employee.position }}</option>
-                                            {% endfor %}
-                                        </select>
-                                    </div>
+    /* ── Responsive ── */
+    @media (max-width: 1024px) {
+        .form-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .form-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+        .form-grid-2,
+        .form-grid-3,
+        .form-grid-4 { grid-template-columns: 1fr; }
+        .list-toolbar { flex-direction: column; align-items: stretch; }
+        .filter-pills { justify-content: space-between; }
+    }
 
-                                    <div class="mb-3">
-                                        <label for="vendor_name" class="form-label">Vendor Name</label>
-                                        <input type="text" class="form-control" id="vendor_name" name="vendor_name">
-                                    </div>
+    /* ── Low-DPR fallback (matches dashboard / financial report) ── */
+    @media (max-resolution: 1.4dppx) {
+        .dash-card {
+            border-width: 1.5px;
+            border-color: #C8D2DE;
+            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12),
+                        0 2px 8px rgba(15, 23, 42, 0.06);
+        }
+    }
+</style>
+{% endblock %}
 
-                                    <div class="mb-3">
-                                        <label for="reference_number" class="form-label">Reference Number</label>
-                                        <input type="text" class="form-control" id="reference_number" name="reference_number">
-                                    </div>
+{% block content %}
 
-                                    <button type="submit" class="btn btn-primary">
-                                        <i class="fas fa-save"></i> Save Expense
-                                    </button>
-                                    <button type="reset" class="btn btn-secondary">Reset</button>
-                                </form>
-                            </div>
-                        </div>
-                    </div>
+    <!-- Welcome -->
+    <div class="welcome">
+        <div>
+            <h1>Expenses Management</h1>
+            <p>Record, track and manage all company expenses.</p>
+        </div>
+        <a href="{{ url_for('expense.expenses') }}" class="btn-secondary-dash">
+            <i data-lucide="refresh-cw"></i>
+            <span>Refresh</span>
+        </a>
+    </div>
 
-                    <!-- Expenses list -->
-                    <div class="col-md-7">
-                        <div class="card">
-                            <div class="card-header">
-                                <div class="d-flex justify-content-between align-items-center">
-                                    <h5 class="card-title mb-0">Recent Expenses</h5>
-                                    <div class="btn-group">
-                                        <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">
-                                            Filter
-                                        </button>
-                                        <ul class="dropdown-menu">
-                                            <li><a class="dropdown-item" href="{{ url_for('expense.expenses') }}?status=pending">Pending</a></li>
-                                            <li><a class="dropdown-item" href="{{ url_for('expense.expenses') }}?status=approved">Approved</a></li>
-                                            <li><a class="dropdown-item" href="{{ url_for('expense.expenses') }}?status=paid">Paid</a></li>
-                                            <li><hr class="dropdown-divider"></li>
-                                            <li><a class="dropdown-item" href="{{ url_for('expense.expenses') }}">All</a></li>
-                                        </ul>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="card-body">
-                                {% if expenses.items %}
-                                <div class="table-responsive">
-                                    <table class="table table-striped table-hover">
-                                        <thead>
-                                            <tr>
-                                                <th>Date</th>
-                                                <th>Expense #</th>
-                                                <th>Type</th>
-                                                <th>Amount</th>
-                                                <th>Project</th>
-                                                <th>Status</th>
-                                                <th>Actions</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {% for expense in expenses.items %}
-                                            <tr>
-                                                <td>{{ expense.expense_date.strftime('%Y-%m-%d') }}</td>
-                                                <td>{{ expense.expense_number }}</td>
-                                                <td>{{ expense.expense_type.value|replace('_', ' ')|title }}</td>
-                                                <td>AED {{ "%.2f"|format(expense.total_amount) }}</td>
-                                                <td>
-                                                    {% if expense.project %}
-                                                        {{ expense.project.name|truncate(20) }}
-                                                    {% else %}
-                                                        -
-                                                    {% endif %}
-                                                </td>
-                                                <td>
-                                                    {% if expense.status == 'pending' %}
-                                                        <span class="badge bg-warning">Pending</span>
-                                                    {% elif expense.status == 'approved' %}
-                                                        <span class="badge bg-success">Approved</span>
-                                                    {% elif expense.status == 'paid' %}
-                                                        <span class="badge bg-info">Paid</span>
-                                                    {% elif expense.status == 'rejected' %}
-                                                        <span class="badge bg-danger">Rejected</span>
-                                                    {% endif %}
-                                                </td>
-                                                <td>
-                                                    <a href="{{ url_for('expense.view_expense', expense_id=expense.id) }}" 
-                                                       class="btn btn-sm btn-outline-primary" title="View">
-                                                        <i class="fas fa-eye"></i>
-                                                    </a>
-                                                    <a href="{{ url_for('expense.edit_expense', expense_id=expense.id) }}" 
-                                                       class="btn btn-sm btn-outline-secondary" title="Edit">
-                                                        <i class="fas fa-edit"></i>
-                                                    </a>
-                                                </td>
-                                            </tr>
-                                            {% endfor %}
-                                        </tbody>
-                                    </table>
-                                    
-                                    <!-- Pagination -->
-                                    {% if expenses.pages > 1 %}
-                                    <nav aria-label="Page navigation">
-                                        <ul class="pagination justify-content-center">
-                                            {% if expenses.has_prev %}
-                                            <li class="page-item">
-                                                <a class="page-link" href="{{ url_for('expense.expenses', page=expenses.prev_num) }}">Previous</a>
-                                            </li>
-                                            {% endif %}
-                                            
-                                            {% for page_num in expenses.iter_pages(left_edge=2, left_current=2, right_current=2, right_edge=2) %}
-                                                {% if page_num %}
-                                                    {% if page_num == expenses.page %}
-                                                    <li class="page-item active">
-                                                        <span class="page-link">{{ page_num }}</span>
-                                                    </li>
-                                                    {% else %}
-                                                    <li class="page-item">
-                                                        <a class="page-link" href="{{ url_for('expense.expenses', page=page_num) }}">{{ page_num }}</a>
-                                                    </li>
-                                                    {% endif %}
-                                                {% else %}
-                                                    <li class="page-item disabled">
-                                                        <span class="page-link">...</span>
-                                                    </li>
-                                                {% endif %}
-                                            {% endfor %}
-                                            
-                                            {% if expenses.has_next %}
-                                            <li class="page-item">
-                                                <a class="page-link" href="{{ url_for('expense.expenses', page=expenses.next_num) }}">Next</a>
-                                            </li>
-                                            {% endif %}
-                                        </ul>
-                                    </nav>
-                                    {% endif %}
-                                </div>
-                                {% else %}
-                                <div class="alert alert-info">
-                                    No expenses found. <a href="{{ url_for('expense.expenses') }}">Clear filters</a>
-                                </div>
-                                {% endif %}
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </main>
+    <!-- KPI cards -->
+    <div class="kpi-grid">
+        <div class="dash-card kpi-card">
+            <div class="kpi-head">
+                <span class="kpi-label">Total Expenses</span>
+                <div class="kpi-icon blue"><i data-lucide="receipt"></i></div>
+            </div>
+            <div class="kpi-value">
+                <span class="currency">AED</span>{{ "%.2f"|format(total_amount|default(0)) }}
+            </div>
+            <div class="kpi-sub">On this page</div>
+        </div>
+
+        <div class="dash-card kpi-card">
+            <div class="kpi-head">
+                <span class="kpi-label">Pending Approval</span>
+                <div class="kpi-icon amber"><i data-lucide="clock"></i></div>
+            </div>
+            <div class="kpi-value">{{ pending_count|default(0) }}</div>
+            <div class="kpi-sub">Awaiting approval</div>
+        </div>
+
+        <div class="dash-card kpi-card">
+            <div class="kpi-head">
+                <span class="kpi-label">Approved</span>
+                <div class="kpi-icon green"><i data-lucide="check-circle-2"></i></div>
+            </div>
+            <div class="kpi-value">{{ approved_count|default(0) }}</div>
+            <div class="kpi-sub">Ready to pay</div>
+        </div>
+
+        <div class="dash-card kpi-card">
+            <div class="kpi-head">
+                <span class="kpi-label">Overdue</span>
+                <div class="kpi-icon red"><i data-lucide="alert-triangle"></i></div>
+            </div>
+            <div class="kpi-value">{{ overdue_count|default(0) }}</div>
+            <div class="kpi-sub">Past due date</div>
         </div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script>
-        // Set today's date as default
-        document.getElementById('expense_date').value = new Date().toISOString().split('T')[0];
-        
-        // Set due date to 30 days from now
-        const dueDate = new Date();
-        dueDate.setDate(dueDate.getDate() + 30);
-        document.getElementById('due_date').value = dueDate.toISOString().split('T')[0];
-        
-        // Calculate total amount when amount changes
-        document.getElementById('amount').addEventListener('change', function() {
-            const amount = parseFloat(this.value) || 0;
-            const taxAmount = amount * 0.05; // 5% tax
-            document.getElementById('tax_amount').value = taxAmount.toFixed(2);
-            document.getElementById('total_amount').value = (amount + taxAmount).toFixed(2);
-        });
-    </script>
-</body>
-</html>
+    <!-- Record new expense (compact form) -->
+    <div class="dash-card expense-form-card">
+        <div class="panel-head">
+            <h3>Record New Expense</h3>
+            <span class="meta">Fields marked <span class="req">*</span> are required</span>
+        </div>
+
+        <form method="POST" action="{{ url_for('expense.create_expense') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="form-section-title">Basic information</div>
+
+            <div class="form-grid form-grid-4">
+                <div class="form-field">
+                    <label>Project <span class="req">*</span></label>
+                    <select name="project_id" required>
+                        <option value="">Select Project</option>
+                        {% for project in projects %}
+                        <option value="{{ project.id }}">{{ project.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-field">
+                    <label>Expense Type <span class="req">*</span></label>
+                    <select name="expense_type" required>
+                        <option value="">Select Type</option>
+                        {% for type_key, type_value in expense_types.items() %}
+                        <option value="{{ type_key }}">{{ type_value }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-field">
+                    <label>Amount <span class="req">*</span></label>
+                    <input type="number" step="0.01" min="0.01" name="amount" required placeholder="0.00">
+                </div>
+                <div class="form-field">
+                    <label>Currency <span class="req">*</span></label>
+                    <select name="currency" required>
+                        <option value="AED" selected>AED</option>
+                        <option value="USD">USD</option>
+                        <option value="EUR">EUR</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-grid">
+                <div class="form-field">
+                    <label>Description <span class="req">*</span></label>
+                    <textarea name="description" required rows="2"
+                              placeholder="Brief description of what this expense was for"></textarea>
+                </div>
+            </div>
+
+            <div class="form-grid form-grid-4">
+                <div class="form-field">
+                    <label>Expense Date <span class="req">*</span></label>
+                    <input type="date" id="expense_date" name="expense_date" required>
+                </div>
+                <div class="form-field">
+                    <label>Due Date</label>
+                    <input type="date" id="due_date" name="due_date">
+                </div>
+                <div class="form-field">
+                    <label>Category</label>
+                    <select name="category">
+                        <option value="">—</option>
+                        <option value="operational">Operational</option>
+                        <option value="vehicle">Vehicle</option>
+                        <option value="employee">Employee</option>
+                        <option value="office">Office</option>
+                        <option value="administrative">Administrative</option>
+                    </select>
+                </div>
+                <div class="form-field">
+                    <label>Payment Method</label>
+                    <select name="payment_method">
+                        <option value="">—</option>
+                        <option value="cash">Cash</option>
+                        <option value="bank_transfer">Bank Transfer</option>
+                        <option value="cheque">Cheque</option>
+                        <option value="card">Card</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-section-title">Optional details</div>
+
+            <div class="form-grid form-grid-4">
+                <div class="form-field">
+                    <label>Vendor Name</label>
+                    <input type="text" name="vendor_name" placeholder="Vendor or supplier">
+                </div>
+                <div class="form-field">
+                    <label>Reference Number</label>
+                    <input type="text" name="reference_number" placeholder="Invoice or receipt #">
+                </div>
+                <div class="form-field">
+                    <label>Vehicle</label>
+                    <select name="vehicle_id">
+                        <option value="">—</option>
+                        {% for vehicle in vehicles %}
+                        <option value="{{ vehicle.id }}">
+                            {{ vehicle.registration_number }} — {{ vehicle.vehicle_type }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-field">
+                    <label>Employee</label>
+                    <select name="employee_id">
+                        <option value="">—</option>
+                        {% for employee in employees %}
+                        <option value="{{ employee.id }}">
+                            {{ employee.name }} — {{ employee.position }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-actions">
+                <button type="reset" class="btn-secondary-dash">Reset</button>
+                <button type="submit" class="btn-primary-dash">
+                    <i data-lucide="save"></i>
+                    <span>Save Expense</span>
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Expenses list -->
+    <div class="dash-card">
+        <div class="list-toolbar">
+            <div class="list-toolbar-title">
+                Recent Expenses
+                <span class="count-badge">
+                    {% if expenses.total is defined %}{{ expenses.total }}
+                    {% elif expenses is defined and expenses %}{{ expenses|length }}
+                    {% else %}0{% endif %}
+                </span>
+            </div>
+            <div class="filter-pills">
+                {% set _st = request.args.get('status', '') %}
+                <a href="{{ url_for('expense.expenses') }}"
+                   class="filter-pill {{ 'active' if not _st else '' }}">All</a>
+                <a href="{{ url_for('expense.expenses') }}?status=pending"
+                   class="filter-pill {{ 'active' if _st == 'pending' else '' }}">Pending</a>
+                <a href="{{ url_for('expense.expenses') }}?status=approved"
+                   class="filter-pill {{ 'active' if _st == 'approved' else '' }}">Approved</a>
+                <a href="{{ url_for('expense.expenses') }}?status=paid"
+                   class="filter-pill {{ 'active' if _st == 'paid' else '' }}">Paid</a>
+            </div>
+        </div>
+
+        {% set _items = expenses.items if expenses.items is defined else expenses %}
+        {% if _items %}
+        <div style="overflow-x:auto;">
+            <table class="activity-table">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Expense #</th>
+                        <th>Type</th>
+                        <th class="text-end">Amount (AED)</th>
+                        <th>Project</th>
+                        <th>Status</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for expense in _items %}
+                    {% set et = expense.expense_type.value if (expense.expense_type and expense.expense_type.value is defined) else expense.expense_type %}
+                    {% set st = (expense.status or 'pending')|string|lower %}
+                    <tr>
+                        <td style="color:var(--text-secondary); white-space:nowrap;">
+                            {{ expense.expense_date.strftime('%b %d, %Y') if expense.expense_date else '—' }}
+                        </td>
+                        <td><span class="ref-mono">{{ expense.expense_number }}</span></td>
+                        <td>{{ et|replace('_', ' ')|title if et else '—' }}</td>
+                        <td class="text-end amt">{{ "%.2f"|format(expense.total_amount or 0) }}</td>
+                        <td style="color:var(--text-secondary);">
+                            {{ expense.project.name|truncate(24) if expense.project else '—' }}
+                        </td>
+                        <td><span class="dash-badge is-{{ st }}">{{ st|title }}</span></td>
+                        <td class="actions-cell">
+                            <a href="{{ url_for('expense.view_expense', expense_id=expense.id) }}"
+                               class="icon-link" title="View">
+                                <i data-lucide="eye"></i>
+                            </a>
+                            <a href="{{ url_for('expense.edit_expense', expense_id=expense.id) }}"
+                               class="icon-link" title="Edit">
+                                <i data-lucide="pencil"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if expenses.pages is defined and expenses.pages > 1 %}
+        {% set _status_q = '&status=' + request.args.get('status') if request.args.get('status') else '' %}
+        <div class="pagination-dash">
+            {% if expenses.has_prev %}
+            <a href="{{ url_for('expense.expenses') }}?page={{ expenses.prev_num }}{{ _status_q }}">← Prev</a>
+            {% else %}
+            <span class="disabled">← Prev</span>
+            {% endif %}
+
+            {% for page_num in expenses.iter_pages(left_edge=1, left_current=1, right_current=1, right_edge=1) %}
+                {% if page_num %}
+                    {% if page_num == expenses.page %}
+                    <span class="current">{{ page_num }}</span>
+                    {% else %}
+                    <a href="{{ url_for('expense.expenses') }}?page={{ page_num }}{{ _status_q }}">{{ page_num }}</a>
+                    {% endif %}
+                {% else %}
+                <span class="disabled">…</span>
+                {% endif %}
+            {% endfor %}
+
+            {% if expenses.has_next %}
+            <a href="{{ url_for('expense.expenses') }}?page={{ expenses.next_num }}{{ _status_q }}">Next →</a>
+            {% else %}
+            <span class="disabled">Next →</span>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        {% else %}
+        <div class="empty-state">
+            <i data-lucide="inbox"></i>
+            <p>
+                No expenses found{% if request.args.get('status') %} with this filter{% endif %}.
+                {% if request.args.get('status') %}
+                <a href="{{ url_for('expense.expenses') }}" style="color:var(--blue);font-weight:600;">Clear filter</a>
+                {% endif %}
+            </p>
+        </div>
+        {% endif %}
+    </div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Default dates — only if fields are empty (preserves previously submitted values)
+    (function () {
+        var expDate = document.getElementById('expense_date');
+        var dueDate = document.getElementById('due_date');
+
+        if (expDate && !expDate.value) {
+            expDate.value = new Date().toISOString().split('T')[0];
+        }
+        if (dueDate && !dueDate.value) {
+            var d = new Date();
+            d.setDate(d.getDate() + 30);
+            dueDate.value = d.toISOString().split('T')[0];
+        }
+    })();
+</script>
+{% endblock %}

@@ -502,6 +502,8 @@ class Income(BaseModel):
             
             if self.recorder:
                 data['recorded_by_name'] = self.recorder.full_name
+            else:
+                data['recorded_by_name'] = None
             
             # Include recurring children count
             if self.is_recurring:

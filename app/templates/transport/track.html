@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Track {{ shipment.tracking_number }} — Hadaf Al Nasar</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --navy: #172B4D; --blue: #2563EB; --bg: #F5F7FB;
+            --card: #FFFFFF; --text: #172033; --text-secondary: #718096;
+            --border: #E5EAF1; --success: #16A34A; --success-bg: #ECFDF5;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Inter', -apple-system, sans-serif;
+            background: var(--bg); color: var(--text);
+            min-height: 100vh; display: flex; align-items: center;
+            justify-content: center; padding: 20px; font-size: 14px;
+        }
+        .tracker {
+            max-width: 640px; width: 100%;
+            background: var(--card); border: 1px solid var(--border);
+            border-radius: 16px; overflow: hidden;
+            box-shadow: 0 4px 24px rgba(15, 23, 42, 0.06);
+        }
+        .tracker-head {
+            background: var(--navy); color: white; padding: 28px 28px 22px;
+        }
+        .tracker-brand {
+            font-size: 11px; text-transform: uppercase;
+            letter-spacing: 1px; font-weight: 600; opacity: 0.7;
+            margin-bottom: 10px;
+        }
+        .tracker-title { font-size: 22px; font-weight: 700; margin-bottom: 4px; }
+        .tracker-tn { font-family: monospace; font-size: 13px; opacity: 0.75; }
+        .tracker-body { padding: 28px; }
+        .status-banner {
+            background: var(--success-bg); color: var(--success);
+            padding: 14px 18px; border-radius: 10px; margin-bottom: 24px;
+            display: flex; align-items: center; gap: 10px;
+            font-weight: 600; font-size: 15px;
+        }
+        .status-banner.cancelled { background: #FEF2F2; color: #DC2626; }
+        .meta-grid {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
+            margin-bottom: 24px; font-size: 13px;
+        }
+        .meta-item .meta-label {
+            font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px;
+            color: var(--text-secondary); font-weight: 600; margin-bottom: 4px;
+        }
+        .meta-item .meta-value { font-weight: 600; }
+        .timeline-head {
+            font-size: 12px; text-transform: uppercase; letter-spacing: 0.4px;
+            color: var(--text-secondary); font-weight: 600;
+            margin-bottom: 14px; padding-top: 20px; border-top: 1px solid var(--border);
+        }
+        .timeline { display: flex; flex-direction: column; gap: 0; }
+        .timeline-item {
+            display: flex; gap: 14px; padding: 10px 0; position: relative;
+        }
+        .timeline-item::before {
+            content: ''; position: absolute; left: 7px; top: 26px; bottom: -10px;
+            width: 2px; background: var(--border);
+        }
+        .timeline-item:last-child::before { display: none; }
+        .timeline-dot {
+            width: 16px; height: 16px; border-radius: 50%;
+            background: white; border: 2px solid var(--border);
+            flex-shrink: 0; margin-top: 4px; position: relative; z-index: 1;
+        }
+        .timeline-item.current .timeline-dot {
+            background: var(--blue); border-color: var(--blue);
+            box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.15);
+        }
+        .timeline-content { flex: 1; }
+        .timeline-status { font-weight: 600; font-size: 13px; }
+        .timeline-date {
+            font-size: 11.5px; color: var(--text-secondary); margin-top: 2px;
+        }
+        .tracker-foot {
+            padding: 16px 28px; background: #FAFBFC;
+            border-top: 1px solid var(--border);
+            text-align: center; font-size: 11.5px;
+            color: var(--text-secondary);
+        }
+        @media (max-width: 480px) {
+            .meta-grid { grid-template-columns: 1fr; }
+            .tracker-head, .tracker-body { padding: 20px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="tracker">
+        <div class="tracker-head">
+            <div class="tracker-brand">HADAF AL NASAR · CARGO TRANSPORT</div>
+            <div class="tracker-title">Shipment Tracking</div>
+            <div class="tracker-tn">{{ shipment.tracking_number }}</div>
+        </div>
+        <div class="tracker-body">
+
+            {% set st = (shipment.status or 'pending')|string|lower %}
+            <div class="status-banner {{ 'cancelled' if st == 'cancelled' else '' }}">
+                {% if st == 'delivered' %}
+                    ✓ Delivered
+                {% elif st == 'cancelled' %}
+                    ✕ Cancelled
+                {% else %}
+                    ● {{ st|replace('_', ' ')|title }}
+                {% endif %}
+            </div>
+
+            <div class="meta-grid">
+                <div class="meta-item">
+                    <div class="meta-label">Origin</div>
+                    <div class="meta-value">{{ shipment.origin_location or '—' }}</div>
+                </div>
+                <div class="meta-item">
+                    <div class="meta-label">Destination</div>
+                    <div class="meta-value">{{ shipment.destination_location or '—' }}</div>
+                </div>
+                <div class="meta-item">
+                    <div class="meta-label">Estimated Delivery</div>
+                    <div class="meta-value">
+                        {{ shipment.estimated_delivery_date.strftime('%b %d, %Y') if shipment.estimated_delivery_date else '—' }}
+                    </div>
+                </div>
+                <div class="meta-item">
+                    <div class="meta-label">{{ 'Delivered On' if shipment.delivered_at else 'Shipped With' }}</div>
+                    <div class="meta-value">
+                        {% if shipment.delivered_at %}
+                            {{ shipment.delivered_at.strftime('%b %d, %Y') }}
+                        {% elif shipment.assigned_vehicle %}
+                            {{ shipment.assigned_vehicle.registration_number }}
+                        {% else %}—{% endif %}
+                    </div>
+                </div>
+            </div>
+
+            {% if history %}
+            <div class="timeline-head">Status History</div>
+            <div class="timeline">
+                {% for h in history %}
+                <div class="timeline-item {{ 'current' if loop.last else '' }}">
+                    <div class="timeline-dot"></div>
+                    <div class="timeline-content">
+                        <div class="timeline-status">{{ h.status|replace('_', ' ')|title }}</div>
+                        <div class="timeline-date">
+                            {{ h.changed_at.strftime('%b %d, %Y · %H:%M') if h.changed_at else '' }}
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+        </div>
+        <div class="tracker-foot">
+            Track your shipment anytime at <strong>/track/{{ shipment.tracking_number }}</strong>
+        </div>
+    </div>
+</body>
+</html>

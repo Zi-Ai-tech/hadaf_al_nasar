@@ -1,448 +1,494 @@
 {% extends 'base.html' %}
-{% block title %}Incomes - Hadaf Al Nasar{% endblock %}
+{% block title %}Incomes — Transport Management{% endblock %}
+{% block page_heading %}Incomes{% endblock %}
 
 {% block head %}
 <style>
-    /* Custom styles for income page */
-    .income-form-card {
-        background: white;
-        border-radius: 10px;
-        box-shadow: 0 5px 20px rgba(0,0,0,0.08);
-        margin-bottom: 2rem;
-        border: 1px solid #eaeaea;
+    /* ── Info badge (automatic recording note) ── */
+    .info-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 14px;
+        background: var(--blue-bg);
+        color: var(--blue);
+        border: 1px solid #BFDBFE;
+        border-radius: 8px;
+        font-size: 12.5px;
+        font-weight: 600;
     }
-    
-    .income-form-card .card-header {
-        background: linear-gradient(135deg, #4CAF50 0%, #45a049 100%);
-        color: white;
-        border-radius: 10px 10px 0 0;
-        padding: 1.5rem;
+    .info-badge .lucide { width: 14px; height: 14px; }
+
+    /* ── Filter bar ── */
+    .filter-bar { padding: 18px 20px; margin-bottom: 24px; }
+    .filter-bar form {
+        display: grid;
+        grid-template-columns: 1.2fr 1.2fr 1fr 1fr auto;
+        gap: 12px;
+        align-items: end;
     }
-    
-    .income-list-card {
-        background: white;
-        border-radius: 10px;
-        box-shadow: 0 5px 20px rgba(0,0,0,0.08);
-        border: 1px solid #eaeaea;
-    }
-    
-    .income-list-card .card-header {
-        background: linear-gradient(135deg, #2196F3 0%, #1976D2 100%);
-        color: white;
-        border-radius: 10px 10px 0 0;
-        padding: 1.5rem;
-    }
-    
-    .stat-card {
-        border-radius: 10px;
-        color: white;
-        padding: 1.5rem;
-        margin-bottom: 1.5rem;
-        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
-        transition: transform 0.3s ease;
-    }
-    
-    .stat-card:hover {
-        transform: translateY(-5px);
-    }
-    
-    .stat-card.total { background: linear-gradient(135deg, #4CAF50 0%, #45a049 100%); }
-    .stat-card.pending { background: linear-gradient(135deg, #FF9800 0%, #F57C00 100%); }
-    .stat-card.received { background: linear-gradient(135deg, #2196F3 0%, #1976D2 100%); }
-    .stat-card.overdue { background: linear-gradient(135deg, #F44336 0%, #D32F2F 100%); }
-    
-    .stat-number {
-        font-size: 2.5rem;
-        font-weight: 700;
-        margin-bottom: 0.5rem;
-    }
-    
-    .stat-label {
-        font-size: 0.9rem;
-        opacity: 0.9;
+    .form-field label {
+        display: block;
+        font-size: 11.5px;
+        font-weight: 600;
+        color: var(--text-secondary);
+        margin-bottom: 6px;
         text-transform: uppercase;
-        letter-spacing: 1px;
+        letter-spacing: 0.4px;
     }
-    
-    .action-buttons {
+    .form-field input[type="date"],
+    .form-field select {
+        width: 100%;
+        padding: 9px 12px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        font-size: 13px;
+        font-family: inherit;
+        color: var(--text);
+        background: white;
+        outline: none;
+        transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .form-field input:focus,
+    .form-field select:focus {
+        border-color: var(--blue);
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+    }
+    .filter-actions { display: flex; gap: 8px; justify-content: flex-end; }
+
+    /* ── Buttons ── */
+    .btn-primary-dash,
+    .btn-secondary-dash {
+        padding: 9px 16px;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        text-decoration: none;
+        transition: background 0.15s, border-color 0.15s;
+        border: 1px solid transparent;
+        white-space: nowrap;
+    }
+    .btn-primary-dash { background: var(--blue); color: white; }
+    .btn-primary-dash:hover { background: var(--blue-hover); color: white; }
+    .btn-secondary-dash {
+        background: white;
+        color: var(--text);
+        border-color: var(--border);
+    }
+    .btn-secondary-dash:hover {
+        background: #F9FAFB;
+        border-color: #D6DEE9;
+        color: var(--text);
+    }
+    .btn-primary-dash .lucide,
+    .btn-secondary-dash .lucide { width: 14px; height: 14px; pointer-events: none; }
+
+    /* ── List toolbar ── */
+    .list-toolbar {
         display: flex;
-        gap: 10px;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 20px;
+        border-bottom: 1px solid var(--border);
+        flex-wrap: wrap;
     }
-    
-    .table-hover tbody tr:hover {
-        background-color: rgba(33, 150, 243, 0.05);
+    .list-toolbar-title {
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--navy);
+        display: flex;
+        align-items: center;
+        gap: 8px;
     }
-    
-    .badge-pending {
-        background-color: #FF9800;
-        color: white;
+    .list-toolbar-title .count-badge {
+        background: var(--blue-bg);
+        color: var(--blue);
+        font-size: 11.5px;
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: 999px;
     }
-    
-    .badge-received {
-        background-color: #4CAF50;
-        color: white;
+
+    /* ── Table ── */
+    .activity-table .text-end { text-align: right; }
+    .activity-table td.actions-cell { text-align: right; white-space: nowrap; }
+
+    .icon-link {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        border-radius: 6px;
+        color: var(--text-secondary);
+        border: 1px solid var(--border);
+        background: white;
+        transition: background 0.15s, color 0.15s, border-color 0.15s;
     }
-    
-    .badge-overdue {
-        background-color: #F44336;
-        color: white;
+    .icon-link:hover {
+        color: var(--blue);
+        border-color: var(--blue);
+        background: var(--blue-bg);
     }
-    
-    .form-label {
+    .icon-link .lucide { width: 13px; height: 13px; }
+
+    /* ── Pagination ── */
+    .pagination-dash {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        padding: 16px;
+        border-top: 1px solid var(--border);
+    }
+    .pagination-dash a,
+    .pagination-dash span {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 32px;
+        height: 32px;
+        padding: 0 10px;
+        border-radius: 6px;
+        font-size: 12.5px;
         font-weight: 500;
-        color: #555;
-        margin-bottom: 0.5rem;
+        color: var(--text);
+        text-decoration: none;
+        border: 1px solid var(--border);
+        background: white;
+        transition: background 0.15s, border-color 0.15s, color 0.15s;
     }
-    
-    .required-field::after {
-        content: " *";
-        color: #F44336;
+    .pagination-dash a:hover {
+        border-color: var(--blue);
+        background: var(--blue-bg);
+        color: var(--blue);
     }
-    
-    @media (max-width: 768px) {
-        .stat-number {
-            font-size: 2rem;
-        }
-        
-        .action-buttons {
-            flex-direction: column;
+    .pagination-dash .current {
+        background: var(--blue);
+        color: white;
+        border-color: var(--blue);
+        font-weight: 600;
+    }
+    .pagination-dash .disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 1024px) {
+        .filter-bar form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .filter-actions { grid-column: 1 / -1; justify-content: flex-start; }
+    }
+    @media (max-width: 640px) {
+        .filter-bar form { grid-template-columns: 1fr; }
+        .list-toolbar { flex-direction: column; align-items: stretch; }
+    }
+
+    /* ── Low-DPR fallback (matches other pages) ── */
+    @media (max-resolution: 1.4dppx) {
+        .dash-card {
+            border-width: 1.5px;
+            border-color: #C8D2DE;
+            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12),
+                        0 2px 8px rgba(15, 23, 42, 0.06);
         }
     }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid mt-4">
-    <!-- Page Header -->
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="d-flex justify-content-between align-items-center">
-                <div>
-                    <h1 class="h3 mb-0">Invoice Income Tracking</h1>
-                    <p class="text-muted mb-0">Track income generated from invoice payments</p>
-                </div>
-                <div class="btn-group">
-                    <span class="badge bg-light text-dark border">
-                        <i class="fas fa-lock me-2"></i>Automatic income recording
-                    </span>
-                </div>
-            </div>
+
+    <!-- Welcome -->
+    <div class="welcome">
+        <div>
+            <h1>Invoice Income Tracking</h1>
+            <p>Track income generated from invoice payments. Partial payments appear as separate records.</p>
+        </div>
+        <div class="info-badge">
+            <i data-lucide="lock"></i>
+            <span>Automatic recording</span>
         </div>
     </div>
 
-    <!-- Flash messages (base.html already has them, but we keep for specific messages) -->
-    {% with messages = get_flashed_messages(with_categories=true) %}
-        {% if messages %}
-            {% for category, message in messages %}
-                <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
-                    {{ message }}
-                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                </div>
-            {% endfor %}
-        {% endif %}
-    {% endwith %}
-
-    <!-- Form Validation Errors -->
+    <!-- Form validation errors (defensive: handles dict, list, or string) -->
     {% if form_errors %}
-    <div class="alert alert-danger">
-        <h5><i class="fas fa-exclamation-triangle"></i> Please fix the following errors:</h5>
-        <ul class="mb-0">
-            {% for field, errors in form_errors.items() %}
-                {% for error in errors %}
-                    <li><strong>{{ field|replace('_', ' ')|title }}:</strong> {{ error }}</li>
-                {% endfor %}
-            {% endfor %}
-        </ul>
-    </div>
-    {% endif %}
-
-    <!-- Form Validation Errors -->
-    {% if form_errors %}
-    <div class="alert alert-danger">
-        <h5><i class="fas fa-exclamation-triangle"></i> Please fix the following errors:</h5>
-        <ul class="mb-0">
+    <div class="dash-alert dash-alert-danger">
+        <strong>Please fix the following errors:</strong>
+        <ul style="margin: 8px 0 0; padding-left: 20px;">
             {% if form_errors is mapping %}
-                {# Handle dictionary errors (field-specific) #}
                 {% for field, errors in form_errors.items() %}
-                    {% for error in errors %}
-                    <li><strong>{{ field|replace('_', ' ')|title }}:</strong> {{ error }}</li>
-                    {% endfor %}
+                    {% if errors is iterable and errors is not string %}
+                        {% for error in errors %}
+                        <li><strong>{{ field|replace('_', ' ')|title }}:</strong> {{ error }}</li>
+                        {% endfor %}
+                    {% else %}
+                        <li><strong>{{ field|replace('_', ' ')|title }}:</strong> {{ errors }}</li>
+                    {% endif %}
                 {% endfor %}
             {% elif form_errors is iterable and form_errors is not string %}
-                {# Handle list format (general errors) #}
                 {% for error in form_errors %}
-                    <li>{{ error }}</li>
+                <li>{{ error }}</li>
                 {% endfor %}
             {% else %}
-                {# Handle single error string #}
                 <li>{{ form_errors }}</li>
             {% endif %}
         </ul>
     </div>
     {% endif %}
 
-    <!-- Statistics Cards -->
-    <div class="row mb-4">
-        <div class="col-xl-3 col-md-6">
-            <div class="stat-card total">
-                <div class="d-flex justify-content-between align-items-center">
-                    <div>
-                        <div class="stat-number">AED {{ "%.2f"|format(total_amount|default(0)) }}</div>
-                        <div class="stat-label">Received Invoice Income</div>
-                    </div>
-                    <i class="fas fa-money-bill-wave fa-3x opacity-50"></i>
-                </div>
+    <!-- KPI cards -->
+    <div class="kpi-grid">
+        <div class="dash-card kpi-card">
+            <div class="kpi-head">
+                <span class="kpi-label">Received Income</span>
+                <div class="kpi-icon green"><i data-lucide="trending-up"></i></div>
             </div>
+            <div class="kpi-value">
+                <span class="currency">AED</span>{{ "%.2f"|format(total_amount|default(0)) }}
+            </div>
+            <div class="kpi-sub">From invoice payments</div>
         </div>
-        <div class="col-xl-3 col-md-6">
-            <div class="stat-card pending">
-                <div class="d-flex justify-content-between align-items-center">
-                    <div>
-                        <div class="stat-number">{{ pending_count|default(0) }}</div>
-                        <div class="stat-label">Payment Pending</div>
-                    </div>
-                    <i class="fas fa-clock fa-3x opacity-50"></i>
-                </div>
+
+        <div class="dash-card kpi-card">
+            <div class="kpi-head">
+                <span class="kpi-label">Payment Pending</span>
+                <div class="kpi-icon amber"><i data-lucide="clock"></i></div>
             </div>
+            <div class="kpi-value">{{ pending_count|default(0) }}</div>
+            <div class="kpi-sub">Awaiting payment</div>
         </div>
-        <div class="col-xl-3 col-md-6">
-            <div class="stat-card received">
-                <div class="d-flex justify-content-between align-items-center">
-                    <div>
-                        <div class="stat-number">{{ received_count|default(0) }}</div>
-                        <div class="stat-label">Payment Received</div>
-                    </div>
-                    <i class="fas fa-check-circle fa-3x opacity-50"></i>
-                </div>
+
+        <div class="dash-card kpi-card">
+            <div class="kpi-head">
+                <span class="kpi-label">Payment Received</span>
+                <div class="kpi-icon blue"><i data-lucide="check-circle-2"></i></div>
             </div>
+            <div class="kpi-value">{{ received_count|default(0) }}</div>
+            <div class="kpi-sub">Completed</div>
         </div>
-        <div class="col-xl-3 col-md-6">
-            <div class="stat-card overdue">
-                <div class="d-flex justify-content-between align-items-center">
-                    <div>
-                        <div class="stat-number">{{ overdue_count|default(0) }}</div>
-                        <div class="stat-label">Payment Overdue</div>
-                    </div>
-                    <i class="fas fa-exclamation-triangle fa-3x opacity-50"></i>
-                </div>
+
+        <div class="dash-card kpi-card">
+            <div class="kpi-head">
+                <span class="kpi-label">Payment Overdue</span>
+                <div class="kpi-icon red"><i data-lucide="alert-triangle"></i></div>
             </div>
+            <div class="kpi-value">{{ overdue_count|default(0) }}</div>
+            <div class="kpi-sub">Past due date</div>
         </div>
     </div>
 
-    <!-- Filter Section -->
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="card shadow-sm">
-                <div class="card-body">
-                    <form method="GET" action="{{ url_for('income.incomes') }}" class="row g-3">
-                        <div class="col-md-3">
-                            <label for="status" class="form-label">Payment Status</label>
-                            <select class="form-select" id="status" name="status">
-                                <option value="">All Payment Statuses</option>
-                                <option value="pending" {% if request.args.get('status') == 'pending' %}selected{% endif %}>Pending</option>
-                                <option value="received" {% if request.args.get('status') == 'received' %}selected{% endif %}>Payment Received</option>
-                                <option value="overdue" {% if request.args.get('status') == 'overdue' %}selected{% endif %}>Payment Overdue</option>
-                            </select>
-                        </div>
-                        <div class="col-md-3">
-                            <label for="type" class="form-label">Type</label>
-                            <select class="form-select" id="type" name="type">
-                                <option value="">All Types</option>
-                            {% if income_types is mapping %}
-                                {% for type_key, type_value in income_types.items() %}
-                                    <option value="{{ type_key }}" {% if request.args.get('type') == type_key %}selected{% endif %}>
-                                        {{ type_value|replace('_', ' ')|title }}
-                                    </option>
-                                {% endfor %}
-                            {% else %}
-                                {% for type_key, type_value in income_types %}
-                                    <option value="{{ type_key }}" {% if request.args.get('type') == type_key %}selected{% endif %}>
-                                        {{ type_value|replace('_', ' ')|title }}
-                                    </option>
-                                {% endfor %}
-                            {% endif %}
-                            </select>
-                        </div>
-                        <div class="col-md-3">
-                            <label for="start_date" class="form-label">From Date</label>
-                            <input type="date" class="form-control" id="start_date" name="start_date" 
-                                   value="{{ request.args.get('start_date', '') }}">
-                        </div>
-                        <div class="col-md-3">
-                            <label for="end_date" class="form-label">To Date</label>
-                            <input type="date" class="form-control" id="end_date" name="end_date" 
-                                   value="{{ request.args.get('end_date', '') }}">
-                        </div>
-                        <div class="col-md-12">
-                            <div class="d-flex justify-content-end gap-2">
-                                <button type="submit" class="btn btn-primary">
-                                    <i class="fas fa-filter"></i> Apply Filters
-                                </button>
-                                <a href="{{ url_for('income.incomes') }}" class="btn btn-outline-secondary">
-                                    <i class="fas fa-times"></i> Clear Filters
-                                </a>
-                            </div>
-                        </div>
-                    </form>
-                </div>
+    <!-- Filter bar -->
+    <div class="dash-card filter-bar">
+        <form method="GET" action="{{ url_for('income.incomes') }}">
+            <div class="form-field">
+                <label for="status">Payment Status</label>
+                <select id="status" name="status">
+                    <option value="">All Statuses</option>
+                    {% for s_key, s_label in status_options %}
+                    <option value="{{ s_key }}"
+                            {% if current_filters.status == s_key %}selected{% endif %}>
+                        {{ s_label }}
+                    </option>
+                    {% endfor %}
+                </select>
             </div>
-        </div>
-    </div>
 
-    <!-- Main Content - Automatic Income Recording -->
-    <div class="row">
-        <div class="col-12 mb-4">
-            <div class="income-form-card">
-                <div class="card-header">
-                    <h5 class="card-title mb-0"><i class="fas fa-file-invoice-dollar me-2"></i>Payment Status Summary</h5>
-                </div>
-                <div class="card-body">
-                    <p class="mb-0 text-muted">
-                        This section tracks invoice income generated from received payments. Partial payments appear as separate income records.
-                    </p>
-                </div>
-            </div>
-        </div>
-
-        <!-- Income List Column -->
-        <div class="col-lg-7">
-            <div class="income-list-card">
-                <div class="card-header">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <h5 class="card-title mb-0"><i class="fas fa-list me-2"></i>Invoice Income Records</h5>
-                        <span class="badge bg-light text-dark">
-                            {{ incomes.total }} invoices • Page {{ incomes.page }} of {{ incomes.pages }}
-                        </span>
-                    </div>
-                </div>
-                <div class="card-body">
-                    {% if incomes.items %}
-                    <div class="table-responsive">
-                        <table class="table table-hover">
-                            <thead class="table-light">
-                                <tr>
-                                    <th>Date</th>
-                                    <th>Invoice</th>
-                                    <th>Amount</th>
-                                    <th>Customer</th>
-                                    <th>Status</th>
-                                    <th>Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for income in incomes.items %}
-                                <tr>
-                                    <td>{{ income.income_date.strftime('%d/%m/%Y') }}</td>
-                                    <td>
-                                        {% if income.invoice %}
-                                            <strong>{{ income.invoice.invoice_number }}</strong>
-                                        {% else %}
-                                            <strong>{{ income.income_number }}</strong>
-                                        {% endif %}
-                                        {% if income.reference_number %}
-                                        <br><small class="text-muted">{{ income.reference_number }}</small>
-                                        {% endif %}
-                                    </td>
-                                    <td>
-                                        <strong>AED {{ "%.2f"|format(income.invoice.amount_paid if income.invoice else income.total_amount) }}</strong>
-                                        {% if income.currency != 'AED' %}
-                                        <br><small class="text-muted">{{ income.currency }} {{ "%.2f"|format(income.amount) }}</small>
-                                        {% endif %}
-                                    </td>
-                                    <td>
-                                        {% set invoice_customer = income.invoice.customer if income.invoice and income.invoice.customer else income.customer %}
-                                        {% if invoice_customer %}
-                                            <span class="text-primary">{{ invoice_customer.company_name|truncate(15) }}</span>
-                                        {% elif income.customer_name %}
-                                            {{ income.customer_name|truncate(15) }}
-                                        {% else %}
-                                            <span class="text-muted">-</span>
-                                        {% endif %}
-                                    </td>
-                                    <td>
-                                        {% if income.status == 'pending' %}
-                                            <span class="badge badge-pending">Payment Pending</span>
-                                        {% elif income.status == 'received' %}
-                                            <span class="badge badge-received">Received</span>
-                                        {% elif income.status == 'overdue' %}
-                                            <span class="badge badge-overdue">Overdue</span>
-                                        {% endif %}
-                                    </td>
-                                    <td>
-                                        <div class="action-buttons">
-                                            <a href="{{ url_for('income.view_income', income_id=income.id) }}" 
-                                               class="btn btn-sm btn-outline-primary" title="View Details">
-                                                <i class="fas fa-eye"></i>
-                                            </a>
-                                        </div>
-                                    </td>
-                                </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <!-- Pagination -->
-                    {% if incomes.pages > 1 %}
-                    <nav aria-label="Page navigation" class="mt-4">
-                        <ul class="pagination justify-content-center">
-                            {% if incomes.has_prev %}
-                            <li class="page-item">
-                                <a class="page-link" href="{{ url_for('income.incomes', page=incomes.prev_num, **request.args) }}">
-                                    <i class="fas fa-chevron-left"></i> Previous
-                                </a>
-                            </li>
-                            {% endif %}
-                            
-                            {% for page_num in incomes.iter_pages(left_edge=2, left_current=2, right_current=2, right_edge=2) %}
-                                {% if page_num %}
-                                    {% if page_num == incomes.page %}
-                                    <li class="page-item active">
-                                        <span class="page-link">{{ page_num }}</span>
-                                    </li>
-                                    {% else %}
-                                    <li class="page-item">
-                                        <a class="page-link" href="{{ url_for('income.incomes', page=page_num, **request.args) }}">
-                                            {{ page_num }}
-                                        </a>
-                                    </li>
-                                    {% endif %}
-                                {% else %}
-                                    <li class="page-item disabled">
-                                        <span class="page-link">...</span>
-                                    </li>
-                                {% endif %}
-                            {% endfor %}
-                            
-                            {% if incomes.has_next %}
-                            <li class="page-item">
-                                <a class="page-link" href="{{ url_for('income.incomes', page=incomes.next_num, **request.args) }}">
-                                    Next <i class="fas fa-chevron-right"></i>
-                                </a>
-                            </li>
-                            {% endif %}
-                        </ul>
-                    </nav>
-                    {% endif %}
+            <div class="form-field">
+                <label for="type">Type</label>
+                <select id="type" name="type">
+                    <option value="">All Types</option>
+                    {% if income_types is mapping %}
+                        {% for type_key, type_value in income_types.items() %}
+                        <option value="{{ type_key }}"
+                                {% if current_filters.type == type_key %}selected{% endif %}>
+                            {{ type_value|replace('_', ' ')|title }}
+                        </option>
+                        {% endfor %}
                     {% else %}
-                    <div class="text-center py-5">
-                        <i class="fas fa-money-bill-wave fa-4x text-muted mb-3"></i>
-                        <h4>No Incomes Found</h4>
-                        <p class="text-muted mb-4">Start by recording your first income using the form on the left.</p>
-                        <a href="#incomeForm" class="btn btn-primary">
-                            <i class="fas fa-plus-circle me-2"></i>Create First Income
-                        </a>
-                    </div>
+                        {% for type_key, type_value in income_types %}
+                        <option value="{{ type_key }}"
+                                {% if current_filters.type == type_key %}selected{% endif %}>
+                            {{ type_value|replace('_', ' ')|title }}
+                        </option>
+                        {% endfor %}
                     {% endif %}
-                </div>
+                </select>
             </div>
-        </div>
+
+            <div class="form-field">
+                <label for="start_date">From Date</label>
+                <input type="date" id="start_date" name="start_date"
+                       value="{{ current_filters.start_date or '' }}">
+            </div>
+
+            <div class="form-field">
+                <label for="end_date">To Date</label>
+                <input type="date" id="end_date" name="end_date"
+                       value="{{ current_filters.end_date or '' }}">
+            </div>
+
+            <div class="filter-actions">
+                <a href="{{ url_for('income.incomes') }}" class="btn-secondary-dash">
+                    <i data-lucide="x"></i>
+                    <span>Clear</span>
+                </a>
+                <button type="submit" class="btn-primary-dash">
+                    <i data-lucide="filter"></i>
+                    <span>Apply</span>
+                </button>
+            </div>
+        </form>
     </div>
-</div>
+
+    <!-- Incomes list -->
+    {% set _rows = incomes.items if (incomes and incomes.items is defined) else (incomes if incomes else []) %}
+    {% set _total = incomes.total if incomes.total is defined else _rows|length %}
+    {% set _current_page = incomes.page if incomes.page is defined else 1 %}
+    {% set _total_pages = incomes.pages if incomes.pages is defined else 1 %}
+    {% set _has_prev = incomes.has_prev if incomes.has_prev is defined else false %}
+    {% set _has_next = incomes.has_next if incomes.has_next is defined else false %}
+    {% set _prev_num = incomes.prev_num if incomes.prev_num is defined else 1 %}
+    {% set _next_num = incomes.next_num if incomes.next_num is defined else 1 %}
+
+    {% set _base_qs = [] %}
+    {% if current_filters.status %}{% set _ = _base_qs.append('status=' + (current_filters.status|string)) %}{% endif %}
+    {% if current_filters.type %}{% set _ = _base_qs.append('type=' + (current_filters.type|string)) %}{% endif %}
+    {% if current_filters.start_date %}{% set _ = _base_qs.append('start_date=' + (current_filters.start_date|string)) %}{% endif %}
+    {% if current_filters.end_date %}{% set _ = _base_qs.append('end_date=' + (current_filters.end_date|string)) %}{% endif %}
+    {% set _page_qs_prefix = '&' + '&'.join(_base_qs) if _base_qs else '' %}
+
+    <div class="dash-card">
+        <div class="list-toolbar">
+            <div class="list-toolbar-title">
+                Invoice Income Records
+                <span class="count-badge">{{ _total }}</span>
+            </div>
+            {% if _total_pages > 1 %}
+            <span class="meta" style="font-size:12px;color:var(--text-secondary);">
+                Page {{ _current_page }} of {{ _total_pages }}
+            </span>
+            {% endif %}
+        </div>
+
+        {% if _rows %}
+        <div style="overflow-x:auto;">
+            <table class="activity-table">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Invoice</th>
+                        <th class="text-end">Amount (AED)</th>
+                        <th>Customer</th>
+                        <th>Status</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for income in _rows %}
+                    {% set st = (income.status or 'pending')|string|lower %}
+                    {% set amount_display = income.invoice.amount_paid if income.invoice else income.total_amount %}
+                    {% set invoice_customer = income.invoice.customer if (income.invoice and income.invoice.customer) else (income.customer if income.customer is defined else none) %}
+                    <tr>
+                        <td style="color:var(--text-secondary); white-space:nowrap;">
+                            {{ income.income_date.strftime('%b %d, %Y') if income.income_date else '—' }}
+                        </td>
+                        <td>
+                            <span class="ref-mono">
+                                {% if income.invoice %}
+                                    {{ income.invoice.invoice_number }}
+                                {% else %}
+                                    {{ income.income_number }}
+                                {% endif %}
+                            </span>
+                            {% if income.reference_number %}
+                            <div style="font-size:11px;color:var(--text-secondary);margin-top:2px;">
+                                {{ income.reference_number }}
+                            </div>
+                            {% endif %}
+                        </td>
+                        <td class="text-end amt">
+                            {{ "%.2f"|format(amount_display or 0) }}
+                            {% if income.currency and income.currency != 'AED' %}
+                            <div style="font-size:11px;color:var(--text-secondary);">
+                                {{ income.currency }} {{ "%.2f"|format(income.amount or 0) }}
+                            </div>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if invoice_customer %}
+                                {{ invoice_customer.company_name|truncate(24) }}
+                            {% elif income.customer_name is defined and income.customer_name %}
+                                {{ income.customer_name|truncate(24) }}
+                            {% else %}
+                                <span style="color:var(--text-secondary);">—</span>
+                            {% endif %}
+                        </td>
+                        <td><span class="dash-badge is-{{ st }}">{{ st|title }}</span></td>
+                        <td class="actions-cell">
+                            <a href="{{ url_for('income.view_income', income_id=income.id) }}"
+                               class="icon-link" title="View details">
+                                <i data-lucide="eye"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if _total_pages > 1 %}
+        <div class="pagination-dash">
+            {% if _has_prev %}
+            <a href="{{ url_for('income.incomes', page=_prev_num) }}{{ _page_qs_prefix }}">← Prev</a>
+            {% else %}
+            <span class="disabled">← Prev</span>
+            {% endif %}
+
+            {% for page_num in incomes.iter_pages(left_edge=1, left_current=1, right_current=1, right_edge=1) %}
+                {% if page_num %}
+                    {% if page_num == _current_page %}
+                    <span class="current">{{ page_num }}</span>
+                    {% else %}
+                    <a href="{{ url_for('income.incomes', page=page_num) }}{{ _page_qs_prefix }}">{{ page_num }}</a>
+                    {% endif %}
+                {% else %}
+                <span class="disabled">…</span>
+                {% endif %}
+            {% endfor %}
+
+            {% if _has_next %}
+            <a href="{{ url_for('income.incomes', page=_next_num) }}{{ _page_qs_prefix }}">Next →</a>
+            {% else %}
+            <span class="disabled">Next →</span>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        {% else %}
+        <div class="empty-state">
+            <i data-lucide="inbox"></i>
+            <p>
+                No income records found.
+                {% if current_filters.status or current_filters.type or current_filters.start_date or current_filters.end_date %}
+                    <a href="{{ url_for('income.incomes') }}"
+                       style="color:var(--blue);font-weight:600;">Clear filters</a>
+                {% else %}
+                    Income is created automatically when an invoice payment is completed.
+                {% endif %}
+            </p>
+        </div>
+        {% endif %}
+    </div>
+
 {% endblock %}
 
 {% block scripts %}
 <script>
-    // No manual income form; income is recorded automatically from completed invoice payments.
+    // No client-side logic required — income is created automatically from invoice payments.
 </script>
 {% endblock %}

@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% block title %}Salaries Overview{% endblock %}
+{% block content %}
+<div class="container mt-4">
+    <h1 class="h3">Salaries Overview</h1>
+    <p class="text-muted">
+        Period: <strong>{{ period|title }}</strong>
+        &nbsp;|&nbsp;
+        <a href="?period=today">Today</a> ·
+        <a href="?period=month">This Month</a> ·
+        <a href="?period=year">This Year</a>
+    </p>
+
+    <div class="row mb-4">
+        <div class="col-md-3"><div class="card p-3"><div class="text-muted small">Records</div><div class="h4">{{ totals.count }}</div></div></div>
+        <div class="col-md-3"><div class="card p-3"><div class="text-muted small">Gross</div><div class="h4">AED {{ "%.2f"|format(totals.gross_salary) }}</div></div></div>
+        <div class="col-md-3"><div class="card p-3"><div class="text-muted small">Deductions</div><div class="h4">AED {{ "%.2f"|format(totals.deductions) }}</div></div></div>
+        <div class="col-md-3"><div class="card p-3"><div class="text-muted small">Net Paid</div><div class="h4">AED {{ "%.2f"|format(totals.net_salary) }}</div></div></div>
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            {% if salaries %}
+            <div class="table-responsive">
+                <table class="table table-sm align-middle">
+                    <thead>
+                        <tr>
+                            <th>Salary #</th><th>Employee</th><th>Period</th>
+                            <th class="text-end">Gross</th><th class="text-end">Deductions</th>
+                            <th class="text-end">Net</th><th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for s in salaries %}
+                        <tr>
+                            <td>{{ s.salary_number }}</td>
+                            <td>{{ s.employee.name if s.employee else '—' }}</td>
+                            <td>{{ s.month }}/{{ s.year }}</td>
+                            <td class="text-end">AED {{ "%.2f"|format(s.gross_salary or 0) }}</td>
+                            <td class="text-end">AED {{ "%.2f"|format(s.total_deductions or 0) }}</td>
+                            <td class="text-end"><strong>AED {{ "%.2f"|format(s.net_salary or 0) }}</strong></td>
+                            <td>
+                                {% set st = (s.status.value if s.status and s.status.value is defined else s.status)|string|lower %}
+                                <span class="badge bg-secondary">{{ st|title }}</span>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="text-muted mb-0">No salary records for the selected period.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

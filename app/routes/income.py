@@ -277,14 +277,65 @@ def incomes():
             db.func.sum(Invoice.amount_paid)
         ).filter(Invoice.id.in_(db.select(invoice_income_ids.c.invoice_id))).scalar() or 0.0
 
-        pending_count = query.filter(Income.status == 'pending').count()
+        # ─────────────────────────────────────────────────────────────
+        # KPI counts
+        #
+        # The Income table only holds *received payment events* — every
+        # row was created by `IncomeService.create_income_from_payment`
+        # with status='received'. There is no such thing as a "pending
+        # income row" in this app (manual income creation is disabled,
+        # and orphan rows are cleaned up). So `pending` and `overdue`
+        # must be measured against the Invoice table — that's where
+        # "money we're still owed" actually lives.
+        # ─────────────────────────────────────────────────────────────
+        _OUTSTANDING = getattr(
+            Invoice, 'OUTSTANDING_STATUSES',
+            ['pending', 'sent', 'partial', 'overdue'],
+        )
+
+        # Received: number of income (payment) records in the current view
         received_count = query.filter(Income.status == 'received').count()
 
-        # Get overdue count (pending + due_date passed)
-        overdue_count = query.filter(
-            Income.status == 'pending',
-            Income.due_date < today
+        # Pending: invoices that still have an outstanding balance
+        pending_count = Invoice.query.filter(
+            Invoice.status.in_(_OUTSTANDING)
         ).count()
+
+        # Overdue: outstanding invoices whose due date has already passed
+        overdue_count = Invoice.query.filter(
+            Invoice.status.in_(_OUTSTANDING),
+            Invoice.due_date.isnot(None),
+            Invoice.due_date < today,
+        ).count()
+
+        # Optional — how much is actually owed (useful if you ever
+        # want to display amounts on the KPI cards instead of counts).
+        pending_amount = float(
+            db.session.query(
+                db.func.coalesce(
+                    db.func.sum(
+                        Invoice.total_amount
+                        - db.func.coalesce(Invoice.amount_paid, 0)
+                    ),
+                    0,
+                )
+            ).filter(Invoice.status.in_(_OUTSTANDING)).scalar() or 0
+        )
+        overdue_amount = float(
+            db.session.query(
+                db.func.coalesce(
+                    db.func.sum(
+                        Invoice.total_amount
+                        - db.func.coalesce(Invoice.amount_paid, 0)
+                    ),
+                    0,
+                )
+            ).filter(
+                Invoice.status.in_(_OUTSTANDING),
+                Invoice.due_date.isnot(None),
+                Invoice.due_date < today,
+            ).scalar() or 0
+        )
         
         # Get form data for create form
         customers = Customer.query.filter_by(is_active=True).all() if Customer else []
@@ -332,6 +383,8 @@ def incomes():
                              pending_count=pending_count,
                              received_count=received_count,
                              overdue_count=overdue_count,
+                             pending_amount=pending_amount,
+                             overdue_amount=overdue_amount,
                              customers=customers,
                              shipments=shipments,
                              vehicles=vehicles,

@@ -1,0 +1,98 @@
+{% extends 'base.html' %}
+{% block title %}Search: {{ q }} — Transport Management{% endblock %}
+{% block page_heading %}Search Results{% endblock %}
+
+{% block content %}
+    <div class="welcome">
+        <div>
+            <h1>Search results</h1>
+            <p>
+                {% if q %}
+                    {% if total > 0 %}
+                        {{ total }} result{{ 's' if total != 1 else '' }} for "<strong>{{ q }}</strong>"
+                    {% else %}
+                        No results for "<strong>{{ q }}</strong>"
+                    {% endif %}
+                {% else %}
+                    Type at least 2 characters in the search bar above.
+                {% endif %}
+            </p>
+        </div>
+    </div>
+
+    {% if q and total == 0 %}
+        <div class="dash-card" style="padding:48px;text-align:center;">
+            <i data-lucide="search-x" style="width:48px;height:48px;color:#CBD5E1;margin:0 auto 12px;"></i>
+            <p style="color:var(--text-secondary);margin:0;">Try a different search term.</p>
+        </div>
+    {% endif %}
+
+    {% for category, items in results.items() if items %}
+        <div class="dash-card" style="margin-bottom:20px;">
+            <div class="panel-head" style="padding:18px 20px;">
+                <h3>{{ category|title }} ({{ items|length }})</h3>
+            </div>
+            <div style="overflow-x:auto;">
+                <table class="activity-table">
+                    <thead>
+                        <tr>
+                            <th>Name / Number</th>
+                            <th>Details</th>
+                            <th style="text-align:right;">Amount</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in items %}
+                        <tr>
+                            <td>
+                                <strong>
+                                    {% if category == 'invoices' %}
+                                        {{ item.invoice_number }}
+                                    {% elif category == 'customers' %}
+                                        {{ item.company_name }}
+                                    {% elif category == 'employees' %}
+                                        {{ item.name }}
+                                    {% elif category == 'incomes' %}
+                                        {{ item.income_number }}
+                                    {% elif category == 'expenses' %}
+                                        {{ item.expense_number }}
+                                    {% endif %}
+                                </strong>
+                            </td>
+                            <td style="color:var(--text-secondary);">
+                                {% if category == 'invoices' %}
+                                    {{ item.invoice_date.strftime('%b %d, %Y') if item.invoice_date else '—' }}
+                                {% elif category == 'customers' %}
+                                    {{ item.email if item.email is defined and item.email else (item.phone if item.phone is defined and item.phone else '—') }}
+                                {% elif category == 'employees' %}
+                                    {{ item.position if item.position is defined and item.position else (item.employee_id if item.employee_id is defined else '—') }}
+                                {% elif category == 'incomes' %}
+                                    {{ item.income_date.strftime('%b %d, %Y') if item.income_date else '—' }}
+                                {% elif category == 'expenses' %}
+                                    {{ item.expense_date.strftime('%b %d, %Y') if item.expense_date else '—' }}
+                                {% endif %}
+                            </td>
+                            <td style="text-align:right;" class="amt">
+                                {% if category in ['invoices', 'incomes', 'expenses'] %}
+                                    {{ "%.2f"|format(item.total_amount or 0) }}
+                                {% else %}
+                                    —
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if item.status is defined and item.status %}
+                                    {% set s = (item.status.value if item.status.value is defined else item.status)|string|lower %}
+                                    <span class="dash-badge is-{{ s }}">{{ s|title }}</span>
+                                {% else %}
+                                    —
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    {% endfor %}
+{% endblock %}
