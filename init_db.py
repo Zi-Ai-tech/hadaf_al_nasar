@@ -11,7 +11,7 @@ with app.app_context():
         admin_user = User(
             username='admin',
             password_hash=generate_password_hash('admin123'),
-            user_type=UserType.ADMIN
+            user_type='admin'
         )
         db.session.add(admin_user)
         db.session.commit()
