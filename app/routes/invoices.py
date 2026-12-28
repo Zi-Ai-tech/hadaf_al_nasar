@@ -269,8 +269,19 @@ def handle_invoice_creation(request):
                 elif col_name == 'reference_number' and 'reference_number' not in params:
                     params['reference_number'] = None
         
-        if 'income_created' in columns and 'income_created' not in params:
-            params['income_created'] = False
+        defaults = {
+            'income_created': False,
+            'is_active': True,
+            'amount': 0.0,
+            'vat_amount': 0.0,
+            'total_amount': 0.0,
+            'amount_paid': 0.0,
+            'status': 'draft',
+            'payment_terms': 'NET30',
+        }
+        for col_name, default_val in defaults.items():
+            if col_name in columns and (col_name not in params or params[col_name] is None):
+                params[col_name] = default_val
 
         # Build the final SQL
         columns_str = ", ".join(columns)
