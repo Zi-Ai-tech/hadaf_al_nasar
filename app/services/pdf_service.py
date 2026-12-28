@@ -1,4 +1,7 @@
-from weasyprint import HTML
+try:
+    from weasyprint import HTML
+except Exception:
+    HTML = None
 from flask import render_template, current_app
 import os
 from datetime import datetime

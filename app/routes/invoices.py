@@ -950,45 +950,55 @@ def download_invoice_pdf(invoice_id):
 
         # Use the same HTML invoice as the browser and let Chrome produce a
         # real vector PDF, avoiding ReportLab layout drift and raster blur.
-        chrome_path = r'C:\Program Files\Google\Chrome\Application\chrome.exe'
-        if not os.path.exists(chrome_path):
-            raise RuntimeError('Google Chrome is required to generate the invoice PDF')
+        import shutil
+        chrome_candidates = [
+            r'C:\Program Files\Google\Chrome\Application\chrome.exe',
+            r'C:\Program Files (x86)\Google\Chrome\Application\chrome.exe',
+            shutil.which('google-chrome'),
+            shutil.which('chromium'),
+            shutil.which('chromium-browser'),
+        ]
+        chrome_path = next((p for p in chrome_candidates if p and os.path.exists(p)), None)
 
-        with tempfile.TemporaryDirectory() as temp_dir:
-            html_path = os.path.join(temp_dir, 'invoice.html')
-            pdf_path = os.path.join(temp_dir, 'invoice.pdf')
-            html_content = render_template('accounts/view_invoice.html', invoice=invoice_dict)
-            with open(html_path, 'w', encoding='utf-8') as html_file:
-                html_file.write(html_content)
+        if chrome_path:
+            with tempfile.TemporaryDirectory() as temp_dir:
+                html_path = os.path.join(temp_dir, 'invoice.html')
+                pdf_path = os.path.join(temp_dir, 'invoice.pdf')
+                html_content = render_template('accounts/view_invoice.html', invoice=invoice_dict)
+                with open(html_path, 'w', encoding='utf-8') as html_file:
+                    html_file.write(html_content)
 
-            subprocess.run(
-                [
-                    chrome_path,
-                    '--headless=new',
-                    '--disable-gpu',
-                    '--no-sandbox',
-                    '--no-first-run',
-                    '--disable-extensions',
-                    f'--user-data-dir={os.path.join(temp_dir, "chrome-profile")}',
-                    '--no-pdf-header-footer',
-                    f'--print-to-pdf={pdf_path}',
-                    f'file:///{html_path.replace(os.sep, "/")}',
-                ],
-                check=True,
-                capture_output=True,
-                timeout=30,
+                subprocess.run(
+                    [
+                        chrome_path,
+                        '--headless=new',
+                        '--disable-gpu',
+                        '--no-sandbox',
+                        '--no-first-run',
+                        '--disable-extensions',
+                        f'--user-data-dir={os.path.join(temp_dir, "chrome-profile")}',
+                        '--no-pdf-header-footer',
+                        f'--print-to-pdf={pdf_path}',
+                        f'file:///{html_path.replace(os.sep, "/")}',
+                    ],
+                    check=True,
+                    capture_output=True,
+                    timeout=30,
+                )
+
+                with open(pdf_path, 'rb') as pdf_file:
+                    pdf_data = pdf_file.read()
+
+            filename = f"HADAF_AL_NASAR_Invoice_{invoice_dict.get('invoice_number', 'unknown')}.pdf"
+            return send_file(
+                io.BytesIO(pdf_data),
+                as_attachment=True,
+                download_name=filename,
+                mimetype='application/pdf'
             )
 
-            with open(pdf_path, 'rb') as pdf_file:
-                pdf_data = pdf_file.read()
+        # Fallback to ReportLab when Chrome/Chromium is unavailable (e.g. Render)
 
-        filename = f"HADAF_AL_NASAR_Invoice_{invoice_dict.get('invoice_number', 'unknown')}.pdf"
-        return send_file(
-            io.BytesIO(pdf_data),
-            as_attachment=True,
-            download_name=filename,
-            mimetype='application/pdf'
-        )
 
         # Generate PDF
         buffer = io.BytesIO()
